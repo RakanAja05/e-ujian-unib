@@ -69,104 +69,141 @@
     }
   }
 
+  function createEl(tag, styleText, text) {
+    const node = document.createElement(tag);
+    if (styleText) node.style.cssText = styleText;
+    if (typeof text !== 'undefined' && text !== null) node.textContent = String(text);
+    return node;
+  }
+
   function renderData(data) {
     if (data.test && typeof data.test.peserta_count !== 'undefined') {
-      countLabel.textContent = data.test.peserta_count;
+      countLabel.textContent = String(data.test.peserta_count);
     }
 
     if (!data.attempts || data.attempts.length === 0) {
-      container.innerHTML = `
-        <div class="panel" style="text-align:center;padding:40px;color:#777">
-          Belum ada mahasiswa yang sedang membuka atau mengerjakan ujian ini.
-        </div>
-      `;
+      const emptyPanel = createEl(
+        'div',
+        'text-align:center;padding:40px;color:#777',
+        'Belum ada mahasiswa yang sedang membuka atau mengerjakan ujian ini.'
+      );
+      emptyPanel.className = 'panel';
+      container.replaceChildren(emptyPanel);
       return;
     }
 
-    let html = '';
+    const fragment = document.createDocumentFragment();
+    const sectionTitle = (data.test && data.test.tipe_ujian === 'pilihan_ganda')
+      ? 'Pantauan Jawaban Pilihan Ganda Real-Time:'
+      : 'Pantauan Jawaban Essai Real-Time:';
+
     data.attempts.forEach(item => {
-      const u = item.user;
-      const isFinished = item.is_finished;
-      const isExpired = item.is_expired;
-      let statusBadge = '';
-      if (isFinished) {
-        statusBadge = '<span style="background:#e3f6df;color:#256c1a;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700">✓ Selesai Dikirim</span>';
-      } else if (isExpired) {
-        statusBadge = '<span style="background:#fee2e2;color:#991b1b;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700">⏱ Waktu Habis</span>';
-      } else {
-        statusBadge = '<span style="background:#eaf2fd;color:#1d65c1;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700">⚡ Sedang Mengerjakan</span>';
+      const u = item.user || {};
+      const card = createEl('div', 'box-shadow:0 2px 8px rgba(0,0,0,.1)');
+      card.className = 'card';
+
+      const header = createEl(
+        'div',
+        'background:#fafbfc;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px'
+      );
+      header.className = 'body';
+
+      const userBox = document.createElement('div');
+      userBox.appendChild(createEl('b', 'font-size:16px;margin:0', u.name || '-'));
+      const nimDiv = createEl('div', 'font-size:13px;color:#666', 'NPM: ');
+      nimDiv.appendChild(createEl('b', 'display:inline;font-size:13px;margin:0', u.nomor_induk || '-'));
+      if (u.prodi_kelas && u.prodi_kelas !== '-') {
+        nimDiv.appendChild(document.createTextNode(' \u00b7 '));
+        nimDiv.appendChild(createEl('span', '', u.prodi_kelas));
       }
-      
-      const attemptBadge = item.attempt_count > 1 
-        ? `<span style="background:#fff3cd;color:#856404;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700">Percobaan ke-${item.attempt_count}</span>` 
-        : '';
+      userBox.appendChild(nimDiv);
+
+      const metaBox = createEl('div', 'display:flex;align-items:center;gap:8px;flex-wrap:wrap');
+      if (Number(item.attempt_count) > 1) {
+        metaBox.appendChild(createEl(
+          'span',
+          'background:#fff3cd;color:#856404;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700',
+          'Percobaan ke-' + String(item.attempt_count)
+        ));
+      }
+
+      if (item.is_finished) {
+        metaBox.appendChild(createEl(
+          'span',
+          'background:#e3f6df;color:#256c1a;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700',
+          '\u2713 Selesai Dikirim'
+        ));
+      } else if (item.is_expired) {
+        metaBox.appendChild(createEl(
+          'span',
+          'background:#fee2e2;color:#991b1b;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700',
+          '\u23f1 Waktu Habis'
+        ));
+      } else {
+        metaBox.appendChild(createEl(
+          'span',
+          'background:#eaf2fd;color:#1d65c1;padding:3px 8px;border-radius:10px;font-size:12px;font-weight:700',
+          '\u26a1 Sedang Mengerjakan'
+        ));
+      }
 
       const lastActivityTime = item.updated_at ? new Date(item.updated_at).toLocaleTimeString('id-ID') : '-';
-      const sectionTitle = (data.test && data.test.tipe_ujian === 'pilihan_ganda') 
-        ? 'Pantauan Jawaban Pilihan Ganda Real-Time:' 
-        : 'Pantauan Jawaban Essai Real-Time:';
+      const activitySpan = createEl('span', 'font-size:12px;color:#777', 'Aktivitas Terakhir: ');
+      activitySpan.appendChild(createEl('b', 'display:inline;font-size:12px;margin:0', lastActivityTime));
+      metaBox.appendChild(activitySpan);
 
-      html += `
-        <div class="card" style="box-shadow:0 2px 8px rgba(0,0,0,.1)">
-          <div class="body" style="background:#fafbfc;border-bottom:1px solid #eee;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-            <div>
-              <b style="font-size:16px;margin:0">${escapeHtml(u.name)}</b>
-              <div style="font-size:13px;color:#666">NPM: <b>${escapeHtml(u.nomor_induk || '-')}</b></div>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px">
-              ${attemptBadge}
-              ${statusBadge}
-              <span style="font-size:12px;color:#777">Aktivitas Terakhir: <b>${lastActivityTime}</b></span>
-            </div>
-          </div>
-          <div class="body" style="padding:16px">
-            <h4 style="margin:0 0 12px;font-size:14px;color:#333">${sectionTitle}</h4>
-      `;
+      header.appendChild(userBox);
+      header.appendChild(metaBox);
+
+      const body = createEl('div', 'padding:16px');
+      body.className = 'body';
+      body.appendChild(createEl('h4', 'margin:0 0 12px;font-size:14px;color:#333', sectionTitle));
 
       if (!item.answers || item.answers.length === 0) {
-        html += `<div style="font-style:italic;color:#888;font-size:13px">Mahasiswa belum mulai menjawab butir soal mana pun.</div>`;
+        body.appendChild(createEl(
+          'div',
+          'font-style:italic;color:#888;font-size:13px',
+          'Mahasiswa belum mulai menjawab butir soal mana pun.'
+        ));
       } else {
-        item.answers.forEach((ans, i) => {
-          let answerContent = '';
-          if (ans.pilihan) {
-            answerContent = `<div style="font-weight:bold;font-size:14px;color:#1d65c1;background:#eaf2fd;padding:8px 14px;border-radius:6px;display:inline-block">Pilihan: Opsi ${escapeHtml(ans.pilihan.toUpperCase())}</div>`;
-          } else if (ans.jawaban_essai && ans.jawaban_essai.trim() !== '') {
-            answerContent = `<div style="white-space:pre-wrap;font-family:inherit;font-size:14px;background:#fff;padding:10px;border-radius:6px;border:1px solid #ddd;min-height:48px;line-height:1.6">${escapeHtml(ans.jawaban_essai)}</div>`;
-          } else {
-            answerContent = '<span style="color:#aaa;font-style:italic">(Belum ada jawaban tersimpan)</span>';
-          }
-          
-          const answerTime = ans.updated_at ? new Date(ans.updated_at).toLocaleTimeString('id-ID') : '-';
+        item.answers.forEach(ans => {
+          const ansCard = createEl(
+            'div',
+            'margin-bottom:14px;padding:12px;background:#f8f9fa;border-left:4px solid #3182e0;border-radius:4px'
+          );
 
-          html += `
-            <div style="margin-bottom:14px;padding:12px;background:#f8f9fa;border-left:4px solid #3182e0;border-radius:4px">
-              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
-                <b>Soal: ${escapeHtml(ans.pertanyaan || 'Soal')}</b>
-                <small style="color:#777">Update: ${answerTime}</small>
-              </div>
-              ${answerContent}
-            </div>
-          `;
+          const ansHead = createEl('div', 'display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;gap:8px');
+          ansHead.appendChild(createEl('b', 'display:inline;font-size:13px;margin:0', 'Soal: ' + (ans.pertanyaan || 'Soal')));
+          const answerTime = ans.updated_at ? new Date(ans.updated_at).toLocaleTimeString('id-ID') : '-';
+          ansHead.appendChild(createEl('small', 'color:#777;white-space:nowrap', 'Update: ' + answerTime));
+          ansCard.appendChild(ansHead);
+
+          if (ans.pilihan) {
+            ansCard.appendChild(createEl(
+              'div',
+              'font-weight:bold;font-size:14px;color:#1d65c1;background:#eaf2fd;padding:8px 14px;border-radius:6px;display:inline-block',
+              'Pilihan: Opsi ' + String(ans.pilihan).toUpperCase()
+            ));
+          } else if (typeof ans.jawaban_essai === 'string' && ans.jawaban_essai.trim() !== '') {
+            ansCard.appendChild(createEl(
+              'div',
+              'white-space:pre-wrap;font-family:inherit;font-size:14px;background:#fff;padding:10px;border-radius:6px;border:1px solid #ddd;min-height:48px;line-height:1.6',
+              ans.jawaban_essai
+            ));
+          } else {
+            ansCard.appendChild(createEl('span', 'color:#aaa;font-style:italic', '(Belum ada jawaban tersimpan)'));
+          }
+
+          body.appendChild(ansCard);
         });
       }
 
-      html += `
-          </div>
-        </div>
-      `;
+      card.appendChild(header);
+      card.appendChild(body);
+      fragment.appendChild(card);
     });
 
-    container.innerHTML = html;
-  }
-
-  function escapeHtml(str) {
-    if (!str) return '';
-    return str
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;");
+    container.replaceChildren(fragment);
   }
 
   // Load awal dan polling tiap 3 detik

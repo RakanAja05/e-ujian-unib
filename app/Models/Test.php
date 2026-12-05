@@ -201,14 +201,14 @@ class Test extends Model
      * Mengambil attempt dengan nilai tertinggi (atau attempt terbaru jika nilai sama/null)
      * beserta atribut dinamis: attempt_count, first_score, latest_score, best_score, history
      */
-    public function getPrimaryAttempts(): Collection
+    public function getPrimaryAttempts(?array $with = null): Collection
     {
         $allAttempts = $this->attempts()
-            ->with(['user', 'answers.question'])
+            ->with($with ?? ['user', 'answers.question'])
             ->orderBy('id')
             ->get();
 
-        return $allAttempts->groupBy('user_id')->map(function ($userAttempts) {
+        $primaries = $allAttempts->groupBy('user_id')->map(function ($userAttempts) {
             $chronological = $userAttempts->sortBy('id')->values();
             $scored = $chronological->filter(fn ($att) => $att->nilai !== null);
 
@@ -232,5 +232,7 @@ class Test extends Model
 
             return $primary;
         })->values();
+
+        return new \Illuminate\Database\Eloquent\Collection($primaries->all());
     }
 }

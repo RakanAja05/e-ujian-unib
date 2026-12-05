@@ -209,29 +209,58 @@ class DosenController extends Controller
         return back()->with('ok', 'Soal dihapus.');
     }
 
-    public function nilai(Test $test)
+    public function nilai(Request $request, Test $test)
     {
         $test = $this->own($test)->load('schedules.classroom');
-        $attempts = $test->getPrimaryAttempts();
+        if ($test->isEssai()) {
+            $test->load(['questions' => fn ($q) => $q->orderBy('id')]);
+        }
 
-        // Filter berdasarkan query ?prodi=...&kelas=...&classroom_id=...
-        if (request('prodi')) {
-            $attempts = $attempts->filter(fn ($a) => strcasecmp($a->user->prodi ?? '', request('prodi')) === 0)->values();
+        $relations = ['user.enrolledClassrooms:id,nama_matkul,nama_kelas'];
+        if ($test->isEssai()) {
+            $relations['answers'] = fn ($q) => $q->orderBy('question_id');
+            $relations[] = 'answers.question:id,pertanyaan,tipe';
         }
-        if (request('kelas')) {
-            $attempts = $attempts->filter(fn ($a) => strcasecmp($a->user->kelas ?? '', request('kelas')) === 0)->values();
+        $attempts = $test->getPrimaryAttempts($relations);
+
+        // Filter berdasarkan query ?prodi=...&kelas=...&classroom_id=...&status_nilai=...&q=...
+        if ($request->query('prodi')) {
+            $attempts = $attempts->filter(fn ($a) => strcasecmp($a->user->prodi ?? '', $request->query('prodi')) === 0)->values();
         }
-        if (request('classroom_id')) {
-            $classroomId = (int) request('classroom_id');
-            $attempts->load('user.enrolledClassrooms:id');
+        if ($request->query('kelas')) {
+            $attempts = $attempts->filter(fn ($a) => strcasecmp($a->user->kelas ?? '', $request->query('kelas')) === 0)->values();
+        }
+        if ($request->filled('classroom_id')) {
+            $classroomId = (int) $request->query('classroom_id');
             $attempts = $attempts->filter(
                 fn ($a) => $a->user->enrolledClassrooms->contains('id', $classroomId)
             )->values();
         }
+        if ($request->query('status_nilai') === 'dinilai') {
+            $attempts = $attempts->filter(fn ($a) => $a->nilai !== null)->values();
+        } elseif ($request->query('status_nilai') === 'belum') {
+            $attempts = $attempts->filter(fn ($a) => $a->nilai === null)->values();
+        }
+        if ($request->filled('q')) {
+            $keyword = mb_strtolower(trim((string) $request->query('q')));
+            $attempts = $attempts->filter(function ($a) use ($keyword) {
+                $name = mb_strtolower($a->user->name ?? '');
+                $nim = mb_strtolower($a->user->nomor_induk ?? '');
+
+                return str_contains($name, $keyword) || str_contains($nim, $keyword);
+            })->values();
+        }
+
+        $scheduledClassrooms = $test->schedules
+            ->pluck('classroom')
+            ->filter()
+            ->unique('id')
+            ->values();
 
         return view('dosen.nilai', [
             'test' => $test,
             'attempts' => $attempts,
+            'scheduledClassrooms' => $scheduledClassrooms,
         ]);
     }
 
@@ -249,6 +278,17 @@ class DosenController extends Controller
             }
 
             return back()->with('err', 'Penilaian manual hanya diizinkan untuk ujian bertipe essai.');
+        }
+
+        if ($attempt->finished_at === null) {
+            if ($r->expectsJson() || $r->wantsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Nilai hanya dapat diberikan setelah mahasiswa menyelesaikan ujian.',
+                ], 422);
+            }
+
+            return back()->with('err', 'Nilai hanya dapat diberikan setelah mahasiswa menyelesaikan ujian.');
         }
 
         $data = $r->validate([
