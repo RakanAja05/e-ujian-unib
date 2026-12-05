@@ -197,6 +197,50 @@ class Test extends Model
     }
 
     /**
+     * Memilih attempt utama ter-deduplikasi (1 attempt per mahasiswa).
+     * Mengambil attempt dengan nilai tertinggi (atau terbaru jika nilai sama/null)
+     * beserta atribut dinamis: attempt_count, first_score, latest_score, best_score, history.
+     */
+    public static function pickPrimaryAttempt(Collection $userAttempts): ?Attempt
+    {
+        if ($userAttempts->isEmpty()) {
+            return null;
+        }
+
+        $chronological = $userAttempts->sortBy('id')->values();
+        $scored = $chronological->filter(fn ($att) => $att->nilai !== null);
+
+        $firstScore = $chronological->first()->nilai !== null ? (float) $chronological->first()->nilai : null;
+        $latestScore = $chronological->last()->nilai !== null ? (float) $chronological->last()->nilai : null;
+
+        if ($scored->isNotEmpty()) {
+            $maxScore = (float) $scored->max('nilai');
+            $bestScore = $maxScore;
+            $primary = $scored->filter(fn ($att) => (float) $att->nilai === $maxScore)->sortByDesc('id')->first();
+        } else {
+            $bestScore = null;
+            $primary = $chronological->last();
+        }
+
+        $primary->attempt_count = $chronological->count();
+        $primary->first_score = $firstScore;
+        $primary->latest_score = $latestScore;
+        $primary->best_score = $bestScore;
+        $primary->history = $chronological;
+
+        return $primary;
+    }
+
+    public static function formatScore(?float $value): string
+    {
+        if ($value === null) {
+            return '—';
+        }
+
+        return rtrim(rtrim(number_format($value, 2, '.', ''), '0'), '.');
+    }
+
+    /**
      * Mengembalikan daftar attempt utama ter-deduplikasi (1 attempt per mahasiswa)
      * Mengambil attempt dengan nilai tertinggi (atau attempt terbaru jika nilai sama/null)
      * beserta atribut dinamis: attempt_count, first_score, latest_score, best_score, history
@@ -208,30 +252,10 @@ class Test extends Model
             ->orderBy('id')
             ->get();
 
-        $primaries = $allAttempts->groupBy('user_id')->map(function ($userAttempts) {
-            $chronological = $userAttempts->sortBy('id')->values();
-            $scored = $chronological->filter(fn ($att) => $att->nilai !== null);
-
-            $firstScore = $chronological->first()->nilai !== null ? (float) $chronological->first()->nilai : null;
-            $latestScore = $chronological->last()->nilai !== null ? (float) $chronological->last()->nilai : null;
-
-            if ($scored->isNotEmpty()) {
-                $maxScore = (float) $scored->max('nilai');
-                $bestScore = $maxScore;
-                $primary = $scored->filter(fn ($att) => (float) $att->nilai === $maxScore)->sortByDesc('id')->first();
-            } else {
-                $bestScore = null;
-                $primary = $chronological->last();
-            }
-
-            $primary->attempt_count = $chronological->count();
-            $primary->first_score = $firstScore;
-            $primary->latest_score = $latestScore;
-            $primary->best_score = $bestScore;
-            $primary->history = $chronological;
-
-            return $primary;
-        })->values();
+        $primaries = $allAttempts->groupBy('user_id')
+            ->map(fn ($userAttempts) => self::pickPrimaryAttempt($userAttempts))
+            ->filter()
+            ->values();
 
         return new \Illuminate\Database\Eloquent\Collection($primaries->all());
     }

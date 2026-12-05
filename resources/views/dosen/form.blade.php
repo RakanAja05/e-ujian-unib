@@ -2,22 +2,37 @@
 @section('title','Form Tes')
 @section('content')
 <div class="container"><div class="panel">
-  <div class="page-heading"><a href="{{ route('dosen.index') }}" class="back-button" aria-label="Kembali" title="Kembali"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h2>{{ $test->exists ? 'Edit Tes' : 'Tambah Tes' }}</h2></div><hr>
+  @php $backTarget = $backUrl ?? route('dosen.tes.index'); @endphp
+  <div class="page-heading"><a href="{{ $backTarget }}" class="back-button" aria-label="Kembali" title="Kembali"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h2>{{ $test->exists ? 'Edit Tes' : 'Tambah Tes' }}</h2></div><hr>
   @if($errors->any())<div class="alert err">{{ $errors->first() }}</div>@endif
   @php
     $initialSchedules = old('schedules');
     if ($initialSchedules === null) {
-        $initialSchedules = $test->schedules->map(fn ($s) => [
-            'classroom_id' => $s->classroom_id,
-            'tanggal' => $s->tanggal?->format('Y-m-d'),
-            'jam_mulai' => substr($s->jam_mulai ?? '', 0, 5),
-            'jam_selesai' => substr($s->jam_selesai ?? '', 0, 5),
-        ])->values()->all();
+        if ($test->exists) {
+            $initialSchedules = $test->schedules->map(fn ($s) => [
+                'classroom_id' => $s->classroom_id,
+                'tanggal' => $s->tanggal?->format('Y-m-d'),
+                'jam_mulai' => substr($s->jam_mulai ?? '', 0, 5),
+                'jam_selesai' => substr($s->jam_selesai ?? '', 0, 5),
+            ])->values()->all();
+        } elseif (!empty($prefillClassroomId)) {
+            $initialSchedules = [[
+                'classroom_id' => $prefillClassroomId,
+                'tanggal' => now()->format('Y-m-d'),
+                'jam_mulai' => '',
+                'jam_selesai' => '',
+            ]];
+        } else {
+            $initialSchedules = [];
+        }
     }
     $hasSchedules = !empty($initialSchedules);
   @endphp
   <form method="POST" action="{{ $test->exists ? route('dosen.update',$test) : route('dosen.store') }}">
     @csrf @if($test->exists) @method('PUT') @endif
+    @if(!empty($returnClassroomId))
+      <input type="hidden" name="return_classroom_id" value="{{ $returnClassroomId }}">
+    @endif
     @if($classrooms->isNotEmpty())
       <input type="hidden" name="schedules_submitted" value="1">
     @endif
@@ -77,7 +92,7 @@
       </div>
     @endif
 
-    <div style="margin-top:20px;display:flex;gap:8px"><button class="btn btn-blue">Simpan</button><a href="{{ route('dosen.index') }}" class="btn btn-gray">Batal</a></div>
+    <div style="margin-top:20px;display:flex;gap:8px"><button class="btn btn-blue">Simpan</button><a href="{{ $backTarget }}" class="btn btn-gray">Batal</a></div>
   </form>
 </div></div>
 

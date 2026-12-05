@@ -76,7 +76,25 @@ th,td{padding:10px 12px;border-bottom:1px solid #eee;text-align:left}th{backgrou
 .opt input{width:auto;margin-right:8px}
 .timer{position:sticky;top:0;background:#1d2b6b;color:#fff;padding:10px 20px;text-align:center;font-weight:700;z-index:5}
 .good{background:#e3f6df}.bad{background:#fde4e4}
-@media(max-width:700px){.pgrid{grid-template-columns:1fr}.topbar{padding:10px 14px}.topnav{order:3;width:100%}.plus,.back-button{width:44px;height:44px;flex-basis:44px}.page-heading{gap:10px}}
+.ws-header{background:#fff;border-radius:10px;padding:20px 24px 0;box-shadow:0 1px 6px rgba(0,0,0,.12);margin-bottom:20px}
+.ws-tabs{display:flex;gap:4px;border-top:1px solid #e5e7eb;margin-top:16px;overflow-x:auto}
+.ws-tabs a{padding:12px 18px;font-size:14px;font-weight:700;color:#555;border-bottom:3px solid transparent;white-space:nowrap}
+.ws-tabs a:hover{color:#1d2b6b;background:#f5f8fe}
+.ws-tabs a.active{color:#1d2b6b;border-bottom-color:#3182e0}
+.badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:700;white-space:nowrap}
+.badge-green{background:#e3f6df;color:#256c1a}
+.badge-red{background:#fde4e4;color:#a12525}
+.badge-blue{background:#eaf2fd;color:#1d65c1}
+.badge-yellow{background:#fff3cd;color:#856404}
+.badge-gray{background:#eef1f5;color:#4b5563}
+.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:20px}
+.summary-card{background:#fff;border-radius:8px;padding:16px 20px;box-shadow:0 1px 6px rgba(0,0,0,.1)}
+.summary-card small{display:block;color:#666;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.summary-card .val{font-size:28px;font-weight:700;color:#1d2b6b;margin-top:4px}
+.grade-table th,.grade-table td{white-space:nowrap}
+.grade-table .sticky-col{position:sticky;left:0;background:#fff;z-index:2;border-right:1px solid #e5e7eb}
+.grade-table thead .sticky-col{background:#f0f4fb;z-index:3}
+@media(max-width:700px){.pgrid{grid-template-columns:1fr}.topbar{padding:10px 14px}.topnav{order:3;width:100%}.plus,.back-button{width:44px;height:44px;flex-basis:44px}.page-heading{gap:10px}.ws-header{padding:16px 14px 0}}
 </style>
 </head>
 <body>
@@ -88,13 +106,14 @@ th,td{padding:10px 12px;border-bottom:1px solid #eee;text-align:left}th{backgrou
   </a>
   @if(auth()->user()->role === 'dosen')
   <nav class="topnav" aria-label="Navigasi utama">
-    <a href="{{ route('dosen.index') }}" class="{{ request()->routeIs('dosen.index', 'dosen.create', 'dosen.edit', 'dosen.soal', 'dosen.nilai', 'dosen.live-monitoring') ? 'active' : '' }}">Daftar Tes</a>
-    <a href="{{ route('dosen.kelas.index') }}" class="{{ request()->routeIs('dosen.kelas.*') ? 'active' : '' }}">Kelas</a>
+    <a href="{{ route('dosen.index') }}" class="{{ request()->routeIs('dosen.index', 'dosen.kelas.*') ? 'active' : '' }}">Kelas Saya</a>
+    <a href="{{ route('dosen.tes.index') }}" class="{{ request()->routeIs('dosen.tes.*', 'dosen.create', 'dosen.edit', 'dosen.soal', 'dosen.nilai', 'dosen.live-monitoring') ? 'active' : '' }}">Bank Tes</a>
+    <a href="{{ route('profil') }}" class="{{ request()->routeIs('profil') ? 'active' : '' }}">Profil</a>
   </nav>
   @elseif(auth()->user()->role === 'mahasiswa')
   <nav class="topnav" aria-label="Navigasi utama">
-    <a href="{{ route('mhs.index') }}" class="{{ request()->routeIs('mhs.index', 'mhs.mulai', 'mhs.hasil') ? 'active' : '' }}">Daftar Tes</a>
-    <a href="{{ route('mhs.kelas.index') }}" class="{{ request()->routeIs('mhs.kelas.*') ? 'active' : '' }}">Kelas</a>
+    <a href="{{ route('mhs.index') }}" class="{{ request()->routeIs('mhs.index', 'mhs.kelas.*', 'mhs.mulai', 'mhs.hasil') ? 'active' : '' }}">Kelas Saya</a>
+    <a href="{{ route('profil') }}" class="{{ request()->routeIs('profil') ? 'active' : '' }}">Profil</a>
   </nav>
   @endif
   <div class="user">

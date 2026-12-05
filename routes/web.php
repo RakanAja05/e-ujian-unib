@@ -32,7 +32,8 @@ Route::middleware('auth')->group(function () {
     }))->name('dashboard');
 
     Route::prefix('dosen')->name('dosen.')->middleware(RoleMiddleware::class.':dosen')->group(function () {
-        Route::get('/', [DosenController::class, 'index'])->name('index');
+        Route::get('/', [ClassroomController::class, 'dosenIndex'])->name('index');
+        Route::get('/tes', [DosenController::class, 'index'])->name('tes.index');
         Route::get('/tes/baru', [DosenController::class, 'create'])->name('create');
         Route::post('/tes', [DosenController::class, 'store'])->name('store');
         Route::get('/tes/{test}/edit', [DosenController::class, 'edit'])->name('edit');
@@ -50,6 +51,8 @@ Route::middleware('auth')->group(function () {
         Route::get('/kelas/baru', [ClassroomController::class, 'create'])->name('kelas.create');
         Route::post('/kelas', [ClassroomController::class, 'store'])->name('kelas.store');
         Route::get('/kelas/{classroom}', [ClassroomController::class, 'show'])->name('kelas.show');
+        Route::post('/kelas/{classroom}/tes', [ClassroomController::class, 'attachTest'])->name('kelas.attach-test');
+        Route::delete('/kelas/{classroom}/tes/{schedule}', [ClassroomController::class, 'detachTest'])->name('kelas.detach-test');
         Route::get('/kelas/{classroom}/edit', [ClassroomController::class, 'edit'])->name('kelas.edit');
         Route::put('/kelas/{classroom}', [ClassroomController::class, 'update'])->name('kelas.update');
         Route::delete('/kelas/{classroom}', [ClassroomController::class, 'destroy'])->name('kelas.destroy');
@@ -59,7 +62,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('mahasiswa')->name('mhs.')->middleware(RoleMiddleware::class.':mahasiswa')->group(function () {
-        Route::get('/', [MahasiswaController::class, 'index'])->name('index');
+        Route::get('/', [ClassroomController::class, 'mahasiswaIndex'])->name('index');
         Route::get('/tes/{test}/mulai', [MahasiswaController::class, 'mulai'])->name('mulai');
         Route::match(['get', 'post'], '/tes/{test}/remedial', [MahasiswaController::class, 'remedial'])->name('remedial');
         Route::match(['get', 'post'], '/ujian/{test}/remedial', [MahasiswaController::class, 'remedial']);
@@ -70,6 +73,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/tes/{test}/hasil', [MahasiswaController::class, 'hasil'])->name('hasil');
         Route::get('/kelas', [ClassroomController::class, 'mahasiswaIndex'])->name('kelas.index');
         Route::post('/kelas/gabung', [ClassroomController::class, 'join'])->name('kelas.join');
+        Route::get('/kelas/{classroom}', [ClassroomController::class, 'mahasiswaShow'])->name('kelas.show');
         Route::delete('/kelas/{classroom}/keluar', [ClassroomController::class, 'leave'])->name('kelas.leave');
     });
 

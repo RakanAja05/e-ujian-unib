@@ -13,46 +13,22 @@ use Illuminate\Support\Facades\DB;
 
 class MahasiswaController extends Controller
 {
-    public function index()
+    private function resolveBackUrl(Request $request, Test $test, User $user): string
     {
-        $user = auth()->user();
-        $user->load('enrolledClassrooms:id');
+        $classroomId = (int) $request->query('classroom_id');
+        if ($classroomId > 0 && $user->enrolledClassrooms->contains('id', $classroomId)) {
+            return route('mhs.kelas.show', $classroomId);
+        }
 
-        $tests = Test::with('schedules.classroom')->orderByDesc('tanggal')->get()
-            ->filter(fn ($t) => $t->isAccessibleBy($user))
-            ->values();
+        $schedule = $test->scheduleFor($user);
+        if ($schedule?->classroom_id) {
+            return route('mhs.kelas.show', $schedule->classroom_id);
+        }
 
-        $attempts = Attempt::where('user_id', $user->id)
-            ->orderBy('id')
-            ->get()
-            ->groupBy('test_id');
-
-        $latestAttempts = $attempts->map(fn ($list) => $list->last());
-
-        $aktif = $tests->filter(function ($t) use ($latestAttempts, $user) {
-            if ($t->selesai($user)) {
-                return false;
-            }
-            $att = $latestAttempts->get($t->id);
-            if (! $att || ! $att->finished_at) {
-                return true;
-            }
-
-            return $att->canRemedial();
-        });
-
-        $riwayat = $tests->reject(fn ($t) => $aktif->contains('id', $t->id));
-        $schedulesByTest = $tests->mapWithKeys(fn ($t) => [$t->id => $t->scheduleFor($user)]);
-
-        return view('mahasiswa.index', [
-            'aktif' => $aktif,
-            'riwayat' => $riwayat,
-            'attempts' => $latestAttempts,
-            'schedulesByTest' => $schedulesByTest,
-        ]);
+        return route('mhs.index');
     }
 
-    public function mulai(Test $test)
+    public function mulai(Request $request, Test $test)
     {
         $test->loadMissing('schedules');
         $user = auth()->user();
@@ -165,6 +141,7 @@ class MahasiswaController extends Controller
             'questions' => $questions,
             'sisaDetik' => max(0, now()->diffInSeconds($deadline, false)),
             'savedAnswers' => $attempt->answers()->get()->keyBy('question_id'),
+            'backUrl' => $this->resolveBackUrl($request, $test, $user),
         ]);
     }
 
@@ -428,14 +405,15 @@ class MahasiswaController extends Controller
         return $result['err'] !== null ? $redirect->with('err', $result['err']) : $redirect;
     }
 
-    public function hasil(Test $test)
+    public function hasil(Request $request, Test $test)
     {
         $test->loadMissing('schedules');
-        auth()->user()->loadMissing('enrolledClassrooms:id');
+        $user = auth()->user();
+        $user->loadMissing('enrolledClassrooms:id');
 
         $attempt = Attempt::with('answers.question')
             ->where('test_id', $test->id)
-            ->where('user_id', auth()->id())
+            ->where('user_id', $user->id)
             ->latest('id')
             ->firstOrFail();
 
@@ -444,17 +422,19 @@ class MahasiswaController extends Controller
                 ->with('err', 'Ujian masih berlangsung. Selesaikan dan kumpulkan ujian terlebih dahulu untuk melihat hasil.');
         }
 
-        $showAnswerKey = $test->selesai(auth()->user());
+        $showAnswerKey = $test->selesai($user);
 
         $selesaiEfektif = ($attempt->finished_at ?? now())->min($this->deadline($attempt, $test));
         $durasiDetik = max(0, $attempt->started_at->diffInSeconds($selesaiEfektif, false));
 
         $allAttempts = Attempt::where('test_id', $test->id)
-            ->where('user_id', auth()->id())
+            ->where('user_id', $user->id)
             ->orderByDesc('id')
             ->get();
 
-        return view('mahasiswa.hasil', compact('test', 'attempt', 'durasiDetik', 'allAttempts', 'showAnswerKey'));
+        $backUrl = $this->resolveBackUrl($request, $test, $user);
+
+        return view('mahasiswa.hasil', compact('test', 'attempt', 'durasiDetik', 'allAttempts', 'showAnswerKey', 'backUrl'));
     }
 
     private function finalizeAttempt(Attempt $attempt, Test $test, Carbon $deadline): void

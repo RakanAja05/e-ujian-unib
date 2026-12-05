@@ -4,7 +4,7 @@
 <div class="container">
   <div class="panel">
     <div class="page-heading">
-      <a href="{{ $classroom->exists ? route('dosen.kelas.show', $classroom) : route('dosen.kelas.index') }}" class="back-button" aria-label="Kembali" title="Kembali">
+      <a href="{{ $classroom->exists ? route('dosen.kelas.show', $classroom) : route('dosen.index') }}" class="back-button" aria-label="Kembali" title="Kembali">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
       </a>
       <h2>{{ $classroom->exists ? 'Edit Kelas' : 'Tambah Kelas' }}</h2>
@@ -32,7 +32,7 @@
 
       <div style="margin-top:20px;display:flex;gap:8px">
         <button class="btn btn-blue">Simpan</button>
-        <a href="{{ $classroom->exists ? route('dosen.kelas.show', $classroom) : route('dosen.kelas.index') }}" class="btn btn-gray">Batal</a>
+        <a href="{{ $classroom->exists ? route('dosen.kelas.show', $classroom) : route('dosen.index') }}" class="btn btn-gray">Batal</a>
       </div>
     </form>
   </div>

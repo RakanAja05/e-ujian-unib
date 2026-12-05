@@ -178,7 +178,7 @@ class ClassroomManagementTest extends TestCase
 
         $this->actingAs($this->dosen)
             ->delete(route('dosen.kelas.destroy', $classroom1))
-            ->assertRedirect(route('dosen.kelas.index'));
+            ->assertRedirect(route('dosen.index'));
 
         $this->assertDatabaseMissing('classrooms', ['id' => $classroom1->id]);
     }
@@ -227,17 +227,17 @@ class ClassroomManagementTest extends TestCase
 
         $this->actingAs($this->dosen)
             ->post(route('dosen.kelas.toggle-open', $classroom))
-            ->assertRedirect(route('dosen.kelas.show', $classroom));
+            ->assertRedirect(route('dosen.kelas.show', [$classroom, 'tab' => 'mahasiswa']));
         $this->assertFalse($classroom->fresh()->is_open);
 
         $this->actingAs($this->dosen)
             ->post(route('dosen.kelas.toggle-open', $classroom))
-            ->assertRedirect(route('dosen.kelas.show', $classroom));
+            ->assertRedirect(route('dosen.kelas.show', [$classroom, 'tab' => 'mahasiswa']));
         $this->assertTrue($classroom->fresh()->is_open);
 
         $this->actingAs($this->dosen)
             ->post(route('dosen.kelas.regenerate', $classroom))
-            ->assertRedirect(route('dosen.kelas.show', $classroom));
+            ->assertRedirect(route('dosen.kelas.show', [$classroom, 'tab' => 'mahasiswa']));
 
         $newKode = $classroom->fresh()->kode_kelas;
         $this->assertNotSame('SYSOP2', $newKode);
@@ -275,7 +275,7 @@ class ClassroomManagementTest extends TestCase
 
         $this->actingAs($this->mahasiswa)
             ->post(route('mhs.kelas.join'), ['kode_kelas' => '  rpl234  '])
-            ->assertRedirect(route('mhs.kelas.index'))
+            ->assertRedirect(route('mhs.index'))
             ->assertSessionHas('ok');
 
         $this->assertDatabaseHas('classroom_user', [
@@ -296,7 +296,7 @@ class ClassroomManagementTest extends TestCase
 
         $this->actingAs($this->mahasiswa)
             ->delete(route('mhs.kelas.leave', $classroom))
-            ->assertRedirect(route('mhs.kelas.index'))
+            ->assertRedirect(route('mhs.index'))
             ->assertSessionHas('ok');
 
         $this->assertDatabaseMissing('classroom_user', [
@@ -318,7 +318,7 @@ class ClassroomManagementTest extends TestCase
 
         $this->actingAs($this->dosen)
             ->delete(route('dosen.kelas.remove-mahasiswa', [$classroom, $this->mahasiswa]))
-            ->assertRedirect(route('dosen.kelas.show', $classroom))
+            ->assertRedirect(route('dosen.kelas.show', [$classroom, 'tab' => 'mahasiswa']))
             ->assertSessionHas('ok');
 
         $this->assertDatabaseMissing('classroom_user', [

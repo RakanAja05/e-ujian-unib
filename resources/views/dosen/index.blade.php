@@ -1,9 +1,9 @@
 @extends('layouts.app')
-@section('title','Dashboard Dosen')
+@section('title','Bank Tes Dosen')
 @section('content')
 <div class="container">
   @if(session('ok'))<div class="alert ok">{{ session('ok') }}</div>@endif
-  <div class="row"><h2>DAFTAR TES</h2><a href="{{ route('dosen.create') }}" class="plus" title="Tambah tes" aria-label="Tambah tes"><span aria-hidden="true"></span></a></div><hr>
+  <div class="row"><h2>BANK TES (SEMUA KELAS)</h2><a href="{{ route('dosen.create') }}" class="plus" title="Tambah tes" aria-label="Tambah tes"><span aria-hidden="true"></span></a></div><hr>
   <h3>Sedang Berlangsung</h3>
   <div class="grid">
     @forelse($aktif as $t)

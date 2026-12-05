@@ -14,7 +14,7 @@
     </div>
     <div style="display:flex;gap:10px">
       <button onclick="fetchData()" class="btn btn-blue" id="btn-refresh">Perbarui Data</button>
-      <a href="{{ route('dosen.index') }}" class="btn btn-gray">Kembali</a>
+      <a href="{{ $backUrl ?? route('dosen.tes.index') }}" class="btn btn-gray">Kembali</a>
     </div>
   </div>
   <hr>

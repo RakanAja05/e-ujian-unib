@@ -19,6 +19,16 @@ class DosenController extends Controller
         return $test;
     }
 
+    private function resolveOwnedClassroomId(Request $request): ?int
+    {
+        $id = (int) ($request->input('return_classroom_id') ?: $request->query('classroom_id'));
+        if ($id <= 0) {
+            return null;
+        }
+
+        return auth()->user()->classrooms()->whereKey($id)->exists() ? $id : null;
+    }
+
     private function rules(): array
     {
         return [
@@ -64,8 +74,13 @@ class DosenController extends Controller
         ]);
     }
 
-    public function create()
+    public function create(Request $request)
     {
+        $prefillClassroomId = $this->resolveOwnedClassroomId($request);
+        $backUrl = $prefillClassroomId
+            ? route('dosen.kelas.show', $prefillClassroomId)
+            : route('dosen.tes.index');
+
         return view('dosen.form', [
             'test' => new Test([
                 'durasi' => 90,
@@ -75,6 +90,9 @@ class DosenController extends Controller
                 'kkm' => 70,
             ]),
             'classrooms' => auth()->user()->classrooms()->orderBy('nama_matkul')->orderBy('nama_kelas')->get(),
+            'prefillClassroomId' => $prefillClassroomId,
+            'returnClassroomId' => $prefillClassroomId,
+            'backUrl' => $backUrl,
         ]);
     }
 
@@ -103,14 +121,25 @@ class DosenController extends Controller
             return $test;
         });
 
-        return redirect()->route('dosen.soal', $test)->with('ok', 'Tes dibuat. Silakan tambahkan soal.');
+        $returnClassroomId = $this->resolveOwnedClassroomId($r);
+        $params = $returnClassroomId ? [$test, 'classroom_id' => $returnClassroomId] : $test;
+
+        return redirect()->route('dosen.soal', $params)->with('ok', 'Tes dibuat. Silakan tambahkan soal.');
     }
 
-    public function edit(Test $test)
+    public function edit(Request $request, Test $test)
     {
+        $returnClassroomId = $this->resolveOwnedClassroomId($request);
+        $backUrl = $returnClassroomId
+            ? route('dosen.kelas.show', $returnClassroomId)
+            : route('dosen.tes.index');
+
         return view('dosen.form', [
             'test' => $this->own($test)->load('schedules.classroom'),
             'classrooms' => auth()->user()->classrooms()->orderBy('nama_matkul')->orderBy('nama_kelas')->get(),
+            'prefillClassroomId' => null,
+            'returnClassroomId' => $returnClassroomId,
+            'backUrl' => $backUrl,
         ]);
     }
 
@@ -140,7 +169,12 @@ class DosenController extends Controller
             $this->syncSchedules($test, $syncTarget);
         });
 
-        return redirect()->route('dosen.index')->with('ok', 'Tes diperbarui.');
+        $returnClassroomId = $this->resolveOwnedClassroomId($r);
+        if ($returnClassroomId) {
+            return redirect()->route('dosen.kelas.show', $returnClassroomId)->with('ok', 'Tes diperbarui.');
+        }
+
+        return redirect()->route('dosen.tes.index')->with('ok', 'Tes diperbarui.');
     }
 
     public function destroy(Test $test)
@@ -150,9 +184,17 @@ class DosenController extends Controller
         return back()->with('ok', 'Tes dihapus.');
     }
 
-    public function soal(Test $test)
+    public function soal(Request $request, Test $test)
     {
-        return view('dosen.soal', ['test' => $this->own($test)->load('questions')]);
+        $classroomId = $this->resolveOwnedClassroomId($request);
+        $backUrl = $classroomId
+            ? route('dosen.kelas.show', $classroomId)
+            : route('dosen.tes.index');
+
+        return view('dosen.soal', [
+            'test' => $this->own($test)->load('questions'),
+            'backUrl' => $backUrl,
+        ]);
     }
 
     public function soalStore(Request $r, Test $test)
@@ -257,10 +299,16 @@ class DosenController extends Controller
             ->unique('id')
             ->values();
 
+        $classroomId = $this->resolveOwnedClassroomId($request);
+        $backUrl = $classroomId
+            ? route('dosen.kelas.show', [$classroomId, 'tab' => 'nilai'])
+            : route('dosen.tes.index');
+
         return view('dosen.nilai', [
             'test' => $test,
             'attempts' => $attempts,
             'scheduledClassrooms' => $scheduledClassrooms,
+            'backUrl' => $backUrl,
         ]);
     }
 
@@ -315,7 +363,12 @@ class DosenController extends Controller
 
         // Jika request dari browser biasa (HTML), sajikan view monitoring
         if (! $request->wantsJson() && ! $request->ajax()) {
-            return view('dosen.live-monitoring', compact('test'));
+            $classroomId = $this->resolveOwnedClassroomId($request);
+            $backUrl = $classroomId
+                ? route('dosen.kelas.show', $classroomId)
+                : route('dosen.tes.index');
+
+            return view('dosen.live-monitoring', compact('test', 'backUrl'));
         }
 
         $allAttempts = $test->attempts()

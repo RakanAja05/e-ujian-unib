@@ -3,7 +3,7 @@
 @section('content')
 <div class="container">
   <div class="page-heading">
-    <a href="{{ route('dosen.index') }}" class="back-button" aria-label="Kembali" title="Kembali"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    <a href="{{ $backUrl ?? route('dosen.tes.index') }}" class="back-button" aria-label="Kembali" title="Kembali"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     <div>
       <h2>Nilai: {{ $test->judul }}</h2>
       <div style="font-size:13px;color:#555">Tipe: <b>{{ $test->tipe_ujian_label }}</b> &bull; KKM: <b>{{ $test->kkm ?? 70 }}</b></div>

@@ -152,12 +152,17 @@ class ClassroomExamIntegrationTest extends TestCase
             'jam_selesai' => '12:00',
         ]);
 
-        // Mahasiswa Kelas A: melihat jadwal kelasnya & bisa mulai ujian
+        // Mahasiswa Kelas A: melihat kelasnya di dashboard, melihat tes di ruang kelas, & bisa mulai ujian
         $this->actingAs($this->mhsA)
             ->get(route('mhs.index'))
             ->assertOk()
-            ->assertSee('UTS Basis Data')
-            ->assertSee('Basis Data (TI-A)');
+            ->assertSee('Basis Data')
+            ->assertSee('TI-A')
+            ->assertDontSee('UTS Basis Data');
+        $this->actingAs($this->mhsA)
+            ->get(route('mhs.kelas.show', $kelasA))
+            ->assertOk()
+            ->assertSee('UTS Basis Data');
         $this->actingAs($this->mhsA)
             ->get(route('mhs.mulai', $test))
             ->assertOk();
@@ -172,11 +177,14 @@ class ClassroomExamIntegrationTest extends TestCase
             'user_id' => $this->mhsB->id,
         ]);
 
-        // Mahasiswa di luar kedua kelas (meskipun users.kelas === 'A'): ditolak di semua endpoint ujian
+        // Mahasiswa di luar kedua kelas (meskipun users.kelas === 'A'): ditolak di ruang kelas & semua endpoint ujian
         $this->actingAs($this->mhsLuar)
             ->get(route('mhs.index'))
             ->assertOk()
-            ->assertDontSee('UTS Basis Data');
+            ->assertDontSee('Basis Data');
+        $this->actingAs($this->mhsLuar)
+            ->get(route('mhs.kelas.show', $kelasA))
+            ->assertForbidden();
         $this->actingAs($this->mhsLuar)
             ->get(route('mhs.mulai', $test))
             ->assertRedirect(route('dashboard'))
@@ -301,11 +309,14 @@ class ClassroomExamIntegrationTest extends TestCase
             'jam_selesai' => '11:00',
         ]);
 
-        // Sebelum gabung kelas: ujian tidak tampil dan akses ditolak
+        // Sebelum gabung kelas: kelas & ruang kelas tidak bisa diakses dan ujian ditolak
         $this->actingAs($this->mhsLuar)
             ->get(route('mhs.index'))
             ->assertOk()
-            ->assertDontSee('Kuis Proses & Thread');
+            ->assertDontSee('Sistem Operasi');
+        $this->actingAs($this->mhsLuar)
+            ->get(route('mhs.kelas.show', $kelas))
+            ->assertForbidden();
         $this->actingAs($this->mhsLuar)
             ->get(route('mhs.mulai', $test))
             ->assertRedirect(route('dashboard'));
@@ -313,15 +324,19 @@ class ClassroomExamIntegrationTest extends TestCase
         // Gabung kelas dengan kode
         $this->actingAs($this->mhsLuar)
             ->post(route('mhs.kelas.join'), ['kode_kelas' => 'sys234'])
-            ->assertRedirect(route('mhs.kelas.index'))
+            ->assertRedirect(route('mhs.index'))
             ->assertSessionHas('ok');
 
-        // Langsung melihat & bisa mengakses ujian kelas
+        // Langsung melihat kelas di dashboard, melihat ujian di ruang kelas, & bisa mengakses ujian kelas
         $this->actingAs($this->mhsLuar)
             ->get(route('mhs.index'))
             ->assertOk()
-            ->assertSee('Kuis Proses &amp; Thread', false)
-            ->assertSee('Sistem Operasi (TI-A)');
+            ->assertSee('Sistem Operasi')
+            ->assertSee('TI-A');
+        $this->actingAs($this->mhsLuar)
+            ->get(route('mhs.kelas.show', $kelas))
+            ->assertOk()
+            ->assertSee('Kuis Proses &amp; Thread', false);
         $this->actingAs($this->mhsLuar)
             ->get(route('mhs.mulai', $test))
             ->assertOk();

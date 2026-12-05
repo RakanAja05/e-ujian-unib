@@ -19,14 +19,14 @@
 - `app/Http/Middleware/RoleMiddleware.php`: Role guard (`admin`, `dosen`, `mahasiswa`).
 - `app/Http/Controllers/`: Fat-controller pattern (no FormRequest/Service/Policy yet):
   - `AuthController.php`: Email/password login, registration, Google OAuth + OTP, single-device session enforcement.
-  - `MahasiswaController.php`: Exam dashboard, `mulai` (attempt init + lock), `autosave` (AJAX), `kirim` (submit + grace period), `remedial`, `hasil`.
-  - `DosenController.php`: Test CRUD, per-classroom schedules (`classroom_id` ownership validated), question CRUD + media upload, grading (`nilai`, `updateNilai`), `liveMonitoring` (HTML + 3s JSON polling).
-  - `ClassroomController.php`: Dosen classroom CRUD + join-code management (`generateKodeKelas`, `toggleOpen`, `removeMahasiswa`) and mahasiswa enrollment (`join`, `leave`).
+  - `MahasiswaController.php`: Exam execution & review: `mulai` (attempt init + lock), `autosave` (AJAX), `kirim` (submit + grace period), `remedial`, `hasil`.
+  - `DosenController.php`: Bank Tes (`index` at `/dosen/tes`), test CRUD, per-classroom schedules (`classroom_id` ownership validated), question CRUD + media upload, grading (`nilai`, `updateNilai`), `liveMonitoring` (HTML + 3s JSON polling).
+  - `ClassroomController.php`: Classroom-First dashboards (`/dosen`, `/mahasiswa`, synced `/dosen/kelas`, `/mahasiswa/kelas`), 3-tab Moodle-style classroom workspaces (`?tab=tes|mahasiswa|nilai`) for dosen (`/dosen/kelas/{classroom}`) and enrolled mahasiswa (`/mahasiswa/kelas/{classroom}`), `attachTest`/`detachTest`, join-code management (`generateKodeKelas`, `toggleOpen`, `removeMahasiswa`), and mahasiswa enrollment (`join`, `leave`).
   - `AdminController.php`: Test overview/detail, `dosen`/`mahasiswa` user CRUD.
   - `ProfileController.php`: User profile & avatar update (`nomor_induk`, `prodi`, `kelas` locked for mahasiswa).
 - `app/Models/`: `User`, `Classroom`, `Test`, `Question`, `Attempt`, `Answer`, `TestSchedule`.
   - `Classroom` handles class enrollment (`mahasiswas`) and 6-char join codes (`generateKodeKelas`), linked to `TestSchedule` via `classroom_id`.
-  - `Test` handles classroom-based schedule matching (`scheduleFor`, `isAccessibleBy`), active/ended window checks (`berlangsung`, `selesai`), and remedial deduplication (`getPrimaryAttempts`).
+  - `Test` handles classroom-based schedule matching (`scheduleFor`, `isAccessibleBy`), active/ended window checks (`berlangsung`, `selesai`), and remedial deduplication (`pickPrimaryAttempt`, `getPrimaryAttempts`, `formatScore`).
   - `Answer` maps `pilihan` accessor/mutator to `jawaban` column.
 - `config/exam.php`: `submit_grace_seconds` (default 60s).
 - `database/migrations/`: Core exam tables (`tests`, `questions`, `attempts`, `answers`, `classrooms`, `classroom_user`, `test_schedules` with `classroom_id` + `UNIQUE(test_id, classroom_id)`) + default Laravel tables (`users`, `sessions`, `cache`, `jobs`).

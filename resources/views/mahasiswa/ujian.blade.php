@@ -6,7 +6,7 @@
   <span id="autosave-status" aria-live="polite" style="font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.15);color:#e6f4ea">Tersimpan</span>
 </div>
 <div class="container">
-  <div class="page-heading"><a href="{{ route('mhs.index') }}" class="back-button" aria-label="Kembali ke daftar ujian" title="Kembali ke daftar ujian"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h2>{{ $test->judul }}</h2></div><hr>
+  <div class="page-heading"><a href="{{ $backUrl ?? route('mhs.index') }}" class="back-button" aria-label="Kembali ke ruang kelas" title="Kembali ke ruang kelas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h2>{{ $test->judul }}</h2></div><hr>
   <form method="POST" action="{{ route('mhs.kirim',$test) }}" id="f">@csrf
     @if($questions->isEmpty())
       <div class="alert err">Belum ada soal untuk ujian ini.</div>
