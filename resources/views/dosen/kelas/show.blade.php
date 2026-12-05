@@ -32,7 +32,7 @@
         <form method="POST" action="{{ route('dosen.kelas.destroy', $classroom) }}" onsubmit="return confirm('Hapus kelas ini beserta keanggotaannya?')">
           @csrf
           @method('DELETE')
-          <button type="submit" class="btn btn-red">Hapus Kelas</button>
+          <button type="submit" class="btn btn-danger-outline">Hapus Kelas</button>
         </form>
       </div>
     </div>
@@ -58,58 +58,68 @@
       <a href="{{ route('dosen.create', ['classroom_id' => $classroom->id]) }}" class="btn btn-blue">+ Buat Tes Baru</a>
     </div>
 
-    <div class="panel attach-panel">
-      <div class="attach-panel-head">
-        <b class="attach-panel-title">+ Jadwalkan Tes yang Sudah Ada</b>
-        <span class="attach-panel-desc">Gunakan ulang kuis yang sudah dibuat di Bank Tes tanpa membuat ulang soal.</span>
+    <details class="attach-details" @if($errors->any() || old('test_id')) open @endif>
+      <summary class="attach-summary">
+        <span class="attach-summary-main">
+          <span class="attach-summary-title">+ Jadwalkan Tes yang Sudah Ada</span>
+          <span class="attach-summary-desc">Gunakan ulang kuis yang sudah dibuat di Bank Tes tanpa membuat ulang soal.</span>
+        </span>
+        <span class="attach-summary-toggle" aria-hidden="true">
+          <span class="attach-toggle-closed">Buka form</span>
+          <span class="attach-toggle-open">Tutup</span>
+          <svg class="attach-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+        </span>
+      </summary>
+      <div class="attach-details-body">
+        @if($availableTests->isEmpty())
+          <p class="muted attach-empty-msg">Semua tes milik Anda sudah dijadwalkan di kelas ini, atau belum ada tes di Bank Tes.</p>
+        @else
+          <form method="POST" action="{{ route('dosen.kelas.attach-test', $classroom) }}" class="attach-form-grid">
+            @csrf
+            <div>
+              <label for="attach-test-id">Pilih Tes</label>
+              <select id="attach-test-id" name="test_id" required>
+                <option value="">-- Pilih Tes --</option>
+                @foreach($availableTests as $avail)
+                  <option value="{{ $avail->id }}" @selected((int) old('test_id') === $avail->id)>
+                    {{ $avail->judul }} ({{ $avail->tipe_ujian_label }}, {{ $avail->durasi }} mnt)
+                  </option>
+                @endforeach
+              </select>
+            </div>
+            <div>
+              <label for="attach-tanggal">Tanggal</label>
+              <input id="attach-tanggal" type="date" name="tanggal" value="{{ old('tanggal', now()->format('Y-m-d')) }}" required>
+            </div>
+            <div>
+              <label for="attach-jam-mulai">Jam Mulai</label>
+              <input id="attach-jam-mulai" type="time" name="jam_mulai" value="{{ old('jam_mulai') }}" required>
+            </div>
+            <div>
+              <label for="attach-jam-selesai">Jam Selesai</label>
+              <input id="attach-jam-selesai" type="time" name="jam_selesai" value="{{ old('jam_selesai') }}" required>
+            </div>
+            <div>
+              <button type="submit" class="btn btn-blue">Jadwalkan</button>
+            </div>
+          </form>
+        @endif
       </div>
-      @if($availableTests->isEmpty())
-        <p class="muted" style="margin:0;font-size:13.5px">Semua tes milik Anda sudah dijadwalkan di kelas ini, atau belum ada tes di Bank Tes.</p>
-      @else
-        <form method="POST" action="{{ route('dosen.kelas.attach-test', $classroom) }}" class="attach-form-grid">
-          @csrf
-          <div>
-            <label for="attach-test-id">Pilih Tes</label>
-            <select id="attach-test-id" name="test_id" required>
-              <option value="">-- Pilih Tes --</option>
-              @foreach($availableTests as $avail)
-                <option value="{{ $avail->id }}" @selected((int) old('test_id') === $avail->id)>
-                  {{ $avail->judul }} ({{ $avail->tipe_ujian_label }}, {{ $avail->durasi }} mnt)
-                </option>
-              @endforeach
-            </select>
-          </div>
-          <div>
-            <label for="attach-tanggal">Tanggal</label>
-            <input id="attach-tanggal" type="date" name="tanggal" value="{{ old('tanggal', now()->format('Y-m-d')) }}" required>
-          </div>
-          <div>
-            <label for="attach-jam-mulai">Jam Mulai</label>
-            <input id="attach-jam-mulai" type="time" name="jam_mulai" value="{{ old('jam_mulai') }}" required>
-          </div>
-          <div>
-            <label for="attach-jam-selesai">Jam Selesai</label>
-            <input id="attach-jam-selesai" type="time" name="jam_selesai" value="{{ old('jam_selesai') }}" required>
-          </div>
-          <div>
-            <button type="submit" class="btn btn-green">Jadwalkan</button>
-          </div>
-        </form>
-      @endif
-    </div>
+    </details>
 
-    <div class="grid">
+    <div class="schedule-list">
       @forelse($schedules as $s)
         @php
           $t = $s->test;
           $isRunning = $s->berlangsung();
           $isEnded = $s->selesai();
+          $statusMod = $isRunning ? 'schedule-card--running' : ($isEnded ? 'schedule-card--ended' : 'schedule-card--upcoming');
         @endphp
         @if($t)
-        <article class="card">
-          <div class="body">
-            <div class="card-head">
-              <h3 class="card-title">{{ $t->judul }}</h3>
+        <article class="schedule-card {{ $statusMod }}">
+          <div class="schedule-card-info">
+            <div class="schedule-card-head">
+              <h3 class="schedule-card-title">{{ $t->judul }}</h3>
               @if($isRunning)
                 <span class="badge badge-green">Berlangsung</span>
               @elseif($isEnded)
@@ -119,38 +129,44 @@
               @endif
             </div>
 
-            <div class="card-badges">
-              <span class="badge badge-blue">{{ $t->tipe_ujian_label }}</span>
-              <span class="badge badge-yellow">{{ ucfirst($t->sifat) }}</span>
-              <span class="badge badge-gray tabular-nums">{{ $t->questions_count ?? 0 }} Soal</span>
+            <div class="schedule-card-meta">
+              <span class="meta-chip">{{ $t->tipe_ujian_label }}</span>
+              <span class="meta-chip">{{ ucfirst($t->sifat) }}</span>
+              <span class="meta-chip tabular-nums">{{ $t->questions_count ?? 0 }} Soal</span>
             </div>
 
-            <div class="card-meta">
-              <div class="card-meta-row">
-                <span class="card-meta-label">Tanggal</span>
-                <span class="card-meta-val">{{ $s->tanggal_indo }}</span>
-              </div>
-              <div class="card-meta-row">
-                <span class="card-meta-label">Waktu</span>
-                <span class="card-meta-val mono">{{ $s->waktu }}</span>
-              </div>
-              <div class="card-meta-row">
-                <span class="card-meta-label">Durasi &amp; KKM</span>
-                <span class="card-meta-val tabular-nums">{{ $t->durasi }} Menit &bull; KKM {{ $t->kkm ?? 70 }}</span>
-              </div>
+            <div class="schedule-card-timing mono">
+              <span>{{ $s->tanggal_indo }}</span>
+              <span class="timing-sep" aria-hidden="true">&bull;</span>
+              <span>{{ $s->waktu }}</span>
+              <span class="timing-sep" aria-hidden="true">&bull;</span>
+              <span>{{ $t->durasi }} Menit</span>
+              <span class="timing-sep" aria-hidden="true">&bull;</span>
+              <span>KKM {{ $t->kkm ?? 70 }}</span>
             </div>
           </div>
 
-          <div class="foot" style="justify-content:flex-start">
-            <a href="{{ route('dosen.soal', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue btn-sm">Kelola Soal</a>
-            <a href="{{ route('dosen.live-monitoring', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-green btn-sm">Live Monitoring</a>
-            <a href="{{ route('dosen.nilai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-yellow btn-sm">Detail Nilai/Esai</a>
-            <a href="{{ route('dosen.edit', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray btn-sm">Edit</a>
-            <form method="POST" action="{{ route('dosen.kelas.detach-test', [$classroom, $s]) }}" onsubmit="return confirm('Lepas tes ini dari kelas {{ $classroom->nama_kelas }}? Soal dan data tes tetap tersimpan di Bank Tes.')">
-              @csrf
-              @method('DELETE')
-              <button type="submit" class="btn btn-red btn-sm">Lepas dari Kelas</button>
-            </form>
+          <div class="schedule-card-actions">
+            <div class="schedule-actions-main">
+              @if($isRunning)
+                <a href="{{ route('dosen.live-monitoring', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue btn-sm">Live Monitoring</a>
+                <a href="{{ route('dosen.soal', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray btn-sm">Kelola Soal</a>
+                <a href="{{ route('dosen.nilai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray btn-sm">Detail Nilai/Esai</a>
+                <a href="{{ route('dosen.edit', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray btn-sm">Edit</a>
+              @else
+                <a href="{{ route('dosen.nilai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue btn-sm">Detail Nilai/Esai</a>
+                <a href="{{ route('dosen.soal', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray btn-sm">Kelola Soal</a>
+                <a href="{{ route('dosen.live-monitoring', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray btn-sm">Live Monitoring</a>
+                <a href="{{ route('dosen.edit', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray btn-sm">Edit</a>
+              @endif
+            </div>
+            <div class="schedule-actions-danger">
+              <form method="POST" action="{{ route('dosen.kelas.detach-test', [$classroom, $s]) }}" onsubmit="return confirm('Lepas tes ini dari kelas {{ $classroom->nama_kelas }}? Soal dan data tes tetap tersimpan di Bank Tes.')">
+                @csrf
+                @method('DELETE')
+                <button type="submit" class="btn btn-danger-outline btn-sm" title="Lepas dari Kelas" aria-label="Lepas {{ $t->judul }} dari kelas">Lepas</button>
+              </form>
+            </div>
           </div>
         </article>
         @endif

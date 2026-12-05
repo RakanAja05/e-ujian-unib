@@ -733,30 +733,101 @@ hr {
   text-transform: uppercase;
 }
 
-.attach-panel {
-  padding: var(--space-5);
+details.attach-details {
+  padding: 0;
   margin-bottom: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 
-.attach-panel-head {
+details.attach-details > .attach-summary {
+  list-style: none;
+  margin: 0;
+  padding: 12px var(--space-5);
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  cursor: pointer;
+  border-radius: var(--radius-lg);
+  transition: background-color 0.16s ease;
+}
+
+details.attach-details > .attach-summary::-webkit-details-marker {
+  display: none;
+}
+
+details.attach-details > .attach-summary:hover {
+  background: var(--surface-subtle);
+}
+
+details.attach-details[open] > .attach-summary {
+  margin-bottom: 0;
+  background: #fafbfd;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+}
+
+.attach-summary-main {
+  display: flex;
   align-items: baseline;
   gap: var(--space-3);
   flex-wrap: wrap;
-  margin-bottom: var(--space-3);
+  min-width: 0;
 }
 
-.attach-panel-title {
-  font-size: 15px;
+.attach-summary-title {
+  font-size: 14.5px;
   font-weight: 700;
   color: var(--primary);
 }
 
-.attach-panel-desc {
+.attach-summary-desc {
   font-size: 12.5px;
+  font-weight: 400;
   color: var(--ink-muted);
+}
+
+.attach-summary-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  flex-shrink: 0;
+}
+
+.attach-toggle-open {
+  display: none;
+}
+
+details.attach-details[open] .attach-toggle-open {
+  display: inline;
+}
+
+details.attach-details[open] .attach-toggle-closed {
+  display: none;
+}
+
+.attach-chevron {
+  transition: transform 0.16s ease;
+}
+
+details.attach-details[open] .attach-chevron {
+  transform: rotate(180deg);
+}
+
+.attach-details-body {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.attach-empty-msg {
+  margin: 0;
+  font-size: 13.5px;
 }
 
 .attach-form-grid {
@@ -771,6 +842,134 @@ hr {
   font-size: 12px;
   font-weight: 600;
   color: var(--ink-secondary);
+}
+
+/* Scheduled Tests Horizontal Row Cards */
+.schedule-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.schedule-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4) var(--space-5);
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-5);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.schedule-card:hover {
+  border-top-color: var(--border-strong);
+  border-right-color: var(--border-strong);
+  border-bottom-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+.schedule-card--running {
+  border-left-color: var(--success);
+}
+
+.schedule-card--upcoming {
+  border-left-color: var(--primary-accent);
+}
+
+.schedule-card--ended {
+  border-left-color: var(--border-strong);
+}
+
+.schedule-card-info {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.schedule-card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.schedule-card-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--ink);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.schedule-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.meta-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.schedule-card-timing {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+}
+
+.timing-sep {
+  color: var(--border-strong);
+  user-select: none;
+}
+
+.schedule-card-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.schedule-card-actions form {
+  margin: 0;
+}
+
+.schedule-actions-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.schedule-actions-danger {
+  display: inline-flex;
+  align-items: center;
+  padding-left: var(--space-2);
+  margin-left: 2px;
+  border-left: 1px solid var(--border);
 }
 
 /* Code Chip & Code Banner */
@@ -913,6 +1112,18 @@ hr {
 .btn-gray:hover {
   background: var(--surface-subtle);
   border-color: var(--ink-muted);
+}
+
+.btn-danger-outline {
+  background: var(--surface);
+  color: var(--danger);
+  border-color: #d65c5c;
+}
+
+.btn-danger-outline:hover {
+  background: var(--danger-soft);
+  color: var(--danger-ink);
+  border-color: var(--danger);
 }
 
 .btn.off {
@@ -2113,6 +2324,18 @@ details[open] summary {
   .grading-sticky-bar {
     top: var(--space-2);
   }
+
+  .schedule-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-3);
+  }
+
+  .schedule-card-actions {
+    justify-content: space-between;
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
 }
 
 @media (max-width: 900px) {
@@ -2184,6 +2407,28 @@ details[open] summary {
 
   .login-box {
     padding: var(--space-6) var(--space-4);
+  }
+
+  .schedule-card {
+    padding: var(--space-4);
+  }
+
+  .schedule-card-actions {
+    justify-content: flex-start;
+  }
+
+  .schedule-actions-danger {
+    padding-left: 0;
+    margin-left: 0;
+    border-left: 0;
+  }
+
+  details.attach-details > .attach-summary {
+    padding: 12px var(--space-4);
+  }
+
+  .attach-details-body {
+    padding: var(--space-3) var(--space-4) var(--space-4);
   }
 }
 
