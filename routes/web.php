@@ -1,5 +1,11 @@
 <?php
-use App\Http\Controllers\{AdminController, AuthController, DosenController, MahasiswaController, ProfileController};
+
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ClassroomController;
+use App\Http\Controllers\DosenController;
+use App\Http\Controllers\MahasiswaController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Middleware\RoleMiddleware;
 use Illuminate\Support\Facades\Route;
 
@@ -25,7 +31,7 @@ Route::middleware('auth')->group(function () {
         'admin' => 'admin.index', 'dosen' => 'dosen.index', default => 'mhs.index',
     }))->name('dashboard');
 
-    Route::prefix('dosen')->name('dosen.')->middleware(RoleMiddleware::class . ':dosen')->group(function () {
+    Route::prefix('dosen')->name('dosen.')->middleware(RoleMiddleware::class.':dosen')->group(function () {
         Route::get('/', [DosenController::class, 'index'])->name('index');
         Route::get('/tes/baru', [DosenController::class, 'create'])->name('create');
         Route::post('/tes', [DosenController::class, 'store'])->name('store');
@@ -40,9 +46,19 @@ Route::middleware('auth')->group(function () {
         Route::match(['post', 'put'], '/tes/{test}/nilai/{attempt}', [DosenController::class, 'updateNilai']);
         Route::get('/ujian/{test}/live-monitoring', [DosenController::class, 'liveMonitoring'])->name('live-monitoring');
         Route::get('/tes/{test}/live-monitoring', [DosenController::class, 'liveMonitoring']);
+        Route::get('/kelas', [ClassroomController::class, 'dosenIndex'])->name('kelas.index');
+        Route::get('/kelas/baru', [ClassroomController::class, 'create'])->name('kelas.create');
+        Route::post('/kelas', [ClassroomController::class, 'store'])->name('kelas.store');
+        Route::get('/kelas/{classroom}', [ClassroomController::class, 'show'])->name('kelas.show');
+        Route::get('/kelas/{classroom}/edit', [ClassroomController::class, 'edit'])->name('kelas.edit');
+        Route::put('/kelas/{classroom}', [ClassroomController::class, 'update'])->name('kelas.update');
+        Route::delete('/kelas/{classroom}', [ClassroomController::class, 'destroy'])->name('kelas.destroy');
+        Route::post('/kelas/{classroom}/regenerate-kode', [ClassroomController::class, 'regenerateKode'])->name('kelas.regenerate');
+        Route::post('/kelas/{classroom}/toggle-open', [ClassroomController::class, 'toggleOpen'])->name('kelas.toggle-open');
+        Route::delete('/kelas/{classroom}/mahasiswa/{mahasiswa}', [ClassroomController::class, 'removeMahasiswa'])->name('kelas.remove-mahasiswa');
     });
 
-    Route::prefix('mahasiswa')->name('mhs.')->middleware(RoleMiddleware::class . ':mahasiswa')->group(function () {
+    Route::prefix('mahasiswa')->name('mhs.')->middleware(RoleMiddleware::class.':mahasiswa')->group(function () {
         Route::get('/', [MahasiswaController::class, 'index'])->name('index');
         Route::get('/tes/{test}/mulai', [MahasiswaController::class, 'mulai'])->name('mulai');
         Route::match(['get', 'post'], '/tes/{test}/remedial', [MahasiswaController::class, 'remedial'])->name('remedial');
@@ -52,9 +68,12 @@ Route::middleware('auth')->group(function () {
         Route::post('/tes/{test}/kirim', [MahasiswaController::class, 'kirim'])->name('kirim');
         Route::post('/ujian/{test}/kirim', [MahasiswaController::class, 'kirim']);
         Route::get('/tes/{test}/hasil', [MahasiswaController::class, 'hasil'])->name('hasil');
+        Route::get('/kelas', [ClassroomController::class, 'mahasiswaIndex'])->name('kelas.index');
+        Route::post('/kelas/gabung', [ClassroomController::class, 'join'])->name('kelas.join');
+        Route::delete('/kelas/{classroom}/keluar', [ClassroomController::class, 'leave'])->name('kelas.leave');
     });
 
-    Route::prefix('admin')->name('admin.')->middleware(RoleMiddleware::class . ':admin')->group(function () {
+    Route::prefix('admin')->name('admin.')->middleware(RoleMiddleware::class.':admin')->group(function () {
         Route::get('/', [AdminController::class, 'index'])->name('index');
         Route::get('/tes/{test}', [AdminController::class, 'detail'])->name('detail');
         Route::get('/pengguna/{role}', [AdminController::class, 'users'])->name('users');

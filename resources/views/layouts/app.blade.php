@@ -8,9 +8,13 @@
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:'Lato','Segoe UI',Arial,sans-serif;background:#f4f5f7;color:#222}
 a{text-decoration:none;color:inherit}
-.topbar{background:#fff;display:flex;justify-content:space-between;align-items:center;padding:12px 32px;border-bottom:2px solid #ddd}
+.topbar{background:#fff;display:flex;justify-content:space-between;align-items:center;padding:12px 32px;border-bottom:2px solid #ddd;gap:16px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;color:#1d2b6b}
 .brand img{height:48px}
+.topnav{display:flex;align-items:center;gap:8px}
+.topnav a{padding:7px 14px;border-radius:18px;font-size:14px;font-weight:700;color:#1d2b6b}
+.topnav a:hover{background:#eaf2ff}
+.topnav a.active{background:#3182e0;color:#fff}
 .user{display:flex;align-items:center;gap:12px;text-align:right;font-size:13px}
 .user b{display:block}.user small{color:#777;font-weight:700}
 .avatar{width:42px;height:42px;border-radius:50%;border:1px solid #3182e0;background:#fff center/cover}
@@ -72,7 +76,7 @@ th,td{padding:10px 12px;border-bottom:1px solid #eee;text-align:left}th{backgrou
 .opt input{width:auto;margin-right:8px}
 .timer{position:sticky;top:0;background:#1d2b6b;color:#fff;padding:10px 20px;text-align:center;font-weight:700;z-index:5}
 .good{background:#e3f6df}.bad{background:#fde4e4}
-@media(max-width:700px){.pgrid{grid-template-columns:1fr}.topbar{padding:10px 14px}.plus,.back-button{width:44px;height:44px;flex-basis:44px}.page-heading{gap:10px}}
+@media(max-width:700px){.pgrid{grid-template-columns:1fr}.topbar{padding:10px 14px}.topnav{order:3;width:100%}.plus,.back-button{width:44px;height:44px;flex-basis:44px}.page-heading{gap:10px}}
 </style>
 </head>
 <body>
@@ -82,6 +86,17 @@ th,td{padding:10px 12px;border-bottom:1px solid #eee;text-align:left}th{backgrou
     <img src="{{ asset('images/logo-unib.png') }}" alt="Logo Universitas Bengkulu">
     <span>UNIVERSITAS BENGKULU</span>
   </a>
+  @if(auth()->user()->role === 'dosen')
+  <nav class="topnav" aria-label="Navigasi utama">
+    <a href="{{ route('dosen.index') }}" class="{{ request()->routeIs('dosen.index', 'dosen.create', 'dosen.edit', 'dosen.soal', 'dosen.nilai', 'dosen.live-monitoring') ? 'active' : '' }}">Daftar Tes</a>
+    <a href="{{ route('dosen.kelas.index') }}" class="{{ request()->routeIs('dosen.kelas.*') ? 'active' : '' }}">Kelas</a>
+  </nav>
+  @elseif(auth()->user()->role === 'mahasiswa')
+  <nav class="topnav" aria-label="Navigasi utama">
+    <a href="{{ route('mhs.index') }}" class="{{ request()->routeIs('mhs.index', 'mhs.mulai', 'mhs.hasil') ? 'active' : '' }}">Daftar Tes</a>
+    <a href="{{ route('mhs.kelas.index') }}" class="{{ request()->routeIs('mhs.kelas.*') ? 'active' : '' }}">Kelas</a>
+  </nav>
+  @endif
   <div class="user">
     <div><b>{{ auth()->user()->name }}</b><small>{{ auth()->user()->subtitle }}</small></div>
     <a href="{{ route('profil') }}" class="avatar" title="Profil"
