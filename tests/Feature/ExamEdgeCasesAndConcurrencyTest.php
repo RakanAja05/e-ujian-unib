@@ -10,6 +10,7 @@ use App\Models\Test;
 use App\Models\TestSchedule;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -141,6 +142,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $res1->assertRedirect(route('mhs.hasil', $test));
 
         $attempt->refresh();
+        $firstFinishedAt = $attempt->finished_at->copy();
         $this->assertNotNull($attempt->finished_at);
         $this->assertEquals(50.0, (float) $attempt->nilai);
 
@@ -154,8 +156,11 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $res2->assertRedirect(route('mhs.hasil', $test));
 
         $attempt->refresh();
-        // Nilai tetap 50.0, tidak tertimpa dan tidak terjadi error
+        // Nilai, finished_at, dan baris answers tetap tidak berubah dan tidak terduplikasi
         $this->assertEquals(50.0, (float) $attempt->nilai);
+        $this->assertTrue($firstFinishedAt->equalTo($attempt->finished_at));
+        $this->assertEquals(2, Answer::where('attempt_id', $attempt->id)->count());
+        $this->assertEquals('c', Answer::where('attempt_id', $attempt->id)->where('question_id', $q2->id)->value('jawaban'));
     }
 
     public function test_mulai_rejected_when_test_has_zero_questions(): void
@@ -1275,5 +1280,305 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $this->assertTrue($test->berlangsung($this->dosen));
         // Selesai = false karena jadwal B masih aktif
         $this->assertFalse($test->selesai($this->dosen));
+    }
+
+    public function test_kirim_with_empty_or_partial_payload_preserves_autosaved_pg_and_essai_answers(): void
+    {
+        // 1. Pilihan ganda: payload kosong tidak menghapus jawaban hasil autosave
+        $pgTest = Test::create([
+            'dosen_id' => $this->dosen->id,
+            'judul' => 'Ujian Anti-Data-Loss PG',
+            'tipe_ujian' => 'pilihan_ganda',
+            'tanggal' => now()->toDateString(),
+            'jam_mulai' => '00:00',
+            'jam_selesai' => '23:59',
+            'durasi' => 60,
+            'sifat' => 'fleksibel',
+            'jumlah_soal_tampil' => 2,
+            'kkm' => 70,
+        ]);
+
+        $pgQ1 = Question::create(['test_id' => $pgTest->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'PG 1', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
+        $pgQ2 = Question::create(['test_id' => $pgTest->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'PG 2', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'b']);
+
+        $this->actingAs($this->mahasiswa)->get(route('mhs.mulai', $pgTest));
+        $pgAttempt = Attempt::where('test_id', $pgTest->id)->where('user_id', $this->mahasiswa->id)->firstOrFail();
+
+        $this->actingAs($this->mahasiswa)->postJson(route('mhs.autosave', $pgTest), [
+            'question_id' => $pgQ1->id,
+            'pilihan' => 'a',
+        ])->assertOk();
+        $this->actingAs($this->mahasiswa)->postJson(route('mhs.autosave', $pgTest), [
+            'question_id' => $pgQ2->id,
+            'pilihan' => 'b',
+        ])->assertOk();
+
+        // Kirim dengan payload kosong (simulasi auto-submit atau form parsial)
+        $this->actingAs($this->mahasiswa)->post(route('mhs.kirim', $pgTest), [])
+            ->assertRedirect(route('mhs.hasil', $pgTest));
+
+        $pgAttempt->refresh();
+        $this->assertEquals(100.0, (float) $pgAttempt->nilai);
+        $this->assertEquals('a', Answer::where('attempt_id', $pgAttempt->id)->where('question_id', $pgQ1->id)->value('jawaban'));
+        $this->assertEquals('b', Answer::where('attempt_id', $pgAttempt->id)->where('question_id', $pgQ2->id)->value('jawaban'));
+
+        // 2. Pilihan ganda: payload parsial mempertahankan jawaban soal lain yang sudah di-autosave
+        $mhsPartial = User::create([
+            'name' => 'Mahasiswa Parsial',
+            'email' => 'mhs_partial@unib.ac.id',
+            'password' => bcrypt('password'),
+            'role' => 'mahasiswa',
+            'nomor_induk' => '240509199',
+        ]);
+
+        $this->actingAs($mhsPartial)->get(route('mhs.mulai', $pgTest));
+        $partialAttempt = Attempt::where('test_id', $pgTest->id)->where('user_id', $mhsPartial->id)->firstOrFail();
+
+        $this->actingAs($mhsPartial)->postJson(route('mhs.autosave', $pgTest), [
+            'question_id' => $pgQ1->id,
+            'pilihan' => 'a',
+        ])->assertOk();
+        $this->actingAs($mhsPartial)->postJson(route('mhs.autosave', $pgTest), [
+            'question_id' => $pgQ2->id,
+            'pilihan' => 'b',
+        ])->assertOk();
+
+        $this->actingAs($mhsPartial)->post(route('mhs.kirim', $pgTest), [
+            'jawaban' => [$pgQ1->id => 'a'],
+        ])->assertRedirect(route('mhs.hasil', $pgTest));
+
+        $partialAttempt->refresh();
+        $this->assertEquals(100.0, (float) $partialAttempt->nilai);
+        $this->assertEquals('b', Answer::where('attempt_id', $partialAttempt->id)->where('question_id', $pgQ2->id)->value('jawaban'));
+
+        // 3. Essai: payload kosong tidak menghapus jawaban essai hasil autosave
+        $essayTest = Test::create([
+            'dosen_id' => $this->dosen->id,
+            'judul' => 'Ujian Anti-Data-Loss Essai',
+            'tipe_ujian' => 'essai',
+            'tanggal' => now()->toDateString(),
+            'jam_mulai' => '00:00',
+            'jam_selesai' => '23:59',
+            'durasi' => 60,
+            'sifat' => 'fleksibel',
+            'jumlah_soal_tampil' => 1,
+        ]);
+
+        $essayQ = Question::create(['test_id' => $essayTest->id, 'tipe' => 'essai', 'pertanyaan' => 'Jelaskan normalisasi!']);
+
+        $this->actingAs($this->mahasiswa)->get(route('mhs.mulai', $essayTest));
+        $essayAttempt = Attempt::where('test_id', $essayTest->id)->where('user_id', $this->mahasiswa->id)->firstOrFail();
+
+        $this->actingAs($this->mahasiswa)->postJson(route('mhs.autosave', $essayTest), [
+            'question_id' => $essayQ->id,
+            'jawaban_essai' => 'Normalisasi mengurangi redundansi data.',
+        ])->assertOk();
+
+        $this->actingAs($this->mahasiswa)->post(route('mhs.kirim', $essayTest), [])
+            ->assertRedirect(route('mhs.hasil', $essayTest));
+
+        $essayAttempt->refresh();
+        $this->assertNull($essayAttempt->nilai);
+        $this->assertEquals(
+            'Normalisasi mengurangi redundansi data.',
+            Answer::where('attempt_id', $essayAttempt->id)->where('question_id', $essayQ->id)->value('jawaban_essai')
+        );
+    }
+
+    public function test_autosave_rejects_question_not_in_attempt_question_ids(): void
+    {
+        $test = Test::create([
+            'dosen_id' => $this->dosen->id,
+            'judul' => 'Ujian Subset Question Guard',
+            'tipe_ujian' => 'pilihan_ganda',
+            'tanggal' => now()->toDateString(),
+            'jam_mulai' => '00:00',
+            'jam_selesai' => '23:59',
+            'durasi' => 60,
+            'sifat' => 'fleksibel',
+            'jumlah_soal_tampil' => 2,
+            'kkm' => 70,
+        ]);
+
+        $q1 = Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q1', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
+        $q2 = Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q2', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'b']);
+        $q3 = Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q3', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'c']);
+
+        $this->actingAs($this->mahasiswa)->get(route('mhs.mulai', $test))->assertOk();
+        $attempt = Attempt::where('test_id', $test->id)->where('user_id', $this->mahasiswa->id)->firstOrFail();
+
+        $allIds = [$q1->id, $q2->id, $q3->id];
+        $outsideId = collect($allIds)->first(fn ($id) => ! in_array($id, $attempt->question_ids, true));
+        $this->assertNotNull($outsideId);
+
+        $response = $this->actingAs($this->mahasiswa)->postJson(route('mhs.autosave', $test), [
+            'question_id' => $outsideId,
+            'pilihan' => 'a',
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJson([
+                'status' => 'error',
+                'message' => 'Soal tidak termasuk dalam daftar soal sesi ujian Anda.',
+            ]);
+
+        $this->assertEquals(0, Answer::where('attempt_id', $attempt->id)->where('question_id', $outsideId)->count());
+    }
+
+    public function test_autosave_after_attempt_finished_returns_409_and_does_not_modify_answers(): void
+    {
+        $test = Test::create([
+            'dosen_id' => $this->dosen->id,
+            'judul' => 'Ujian Autosave After Finish',
+            'tipe_ujian' => 'pilihan_ganda',
+            'tanggal' => now()->toDateString(),
+            'jam_mulai' => '00:00',
+            'jam_selesai' => '23:59',
+            'durasi' => 60,
+            'sifat' => 'fleksibel',
+            'jumlah_soal_tampil' => 1,
+            'kkm' => 70,
+        ]);
+
+        $q1 = Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q1', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
+
+        $this->actingAs($this->mahasiswa)->get(route('mhs.mulai', $test))->assertOk();
+        $attempt = Attempt::where('test_id', $test->id)->where('user_id', $this->mahasiswa->id)->firstOrFail();
+
+        $this->actingAs($this->mahasiswa)->post(route('mhs.kirim', $test), [
+            'jawaban' => [$q1->id => 'a'],
+        ])->assertRedirect(route('mhs.hasil', $test));
+
+        $response = $this->actingAs($this->mahasiswa)->postJson(route('mhs.autosave', $test), [
+            'question_id' => $q1->id,
+            'pilihan' => 'c',
+        ]);
+
+        $response->assertStatus(409)
+            ->assertJson([
+                'expired' => true,
+                'redirect' => route('mhs.hasil', $test),
+            ]);
+
+        $this->assertEquals('a', Answer::where('attempt_id', $attempt->id)->where('question_id', $q1->id)->value('jawaban'));
+    }
+
+    public function test_database_constraints_reject_duplicate_answers_active_attempts_and_nomor_induk(): void
+    {
+        $test = Test::create([
+            'dosen_id' => $this->dosen->id,
+            'judul' => 'Ujian DB Constraint Guard',
+            'tipe_ujian' => 'pilihan_ganda',
+            'tanggal' => now()->toDateString(),
+            'jam_mulai' => '00:00',
+            'jam_selesai' => '23:59',
+            'durasi' => 60,
+            'sifat' => 'fleksibel',
+        ]);
+
+        $q1 = Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q1', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
+
+        $attempt1 = Attempt::create([
+            'test_id' => $test->id,
+            'user_id' => $this->mahasiswa->id,
+            'started_at' => now(),
+            'finished_at' => null,
+            'question_ids' => [$q1->id],
+        ]);
+
+        Answer::create([
+            'attempt_id' => $attempt1->id,
+            'question_id' => $q1->id,
+            'jawaban' => 'a',
+            'benar' => true,
+        ]);
+
+        // 1. Duplikasi (attempt_id, question_id) pada answers ditolak oleh DB
+        $duplicateAnswerThrown = false;
+        try {
+            Answer::create([
+                'attempt_id' => $attempt1->id,
+                'question_id' => $q1->id,
+                'jawaban' => 'b',
+                'benar' => false,
+            ]);
+        } catch (QueryException) {
+            $duplicateAnswerThrown = true;
+        }
+        $this->assertTrue($duplicateAnswerThrown);
+
+        // 2. Duplikasi attempt aktif (finished_at IS NULL) untuk (test_id, user_id) ditolak oleh DB
+        $duplicateAttemptThrown = false;
+        try {
+            Attempt::create([
+                'test_id' => $test->id,
+                'user_id' => $this->mahasiswa->id,
+                'started_at' => now(),
+                'finished_at' => null,
+                'question_ids' => [$q1->id],
+            ]);
+        } catch (QueryException) {
+            $duplicateAttemptThrown = true;
+        }
+        $this->assertTrue($duplicateAttemptThrown);
+
+        // Setelah attempt pertama selesai, pembuatan attempt aktif kedua (remedial) diperbolehkan
+        $attempt1->update(['finished_at' => now(), 'nilai' => 0]);
+        $attempt2 = Attempt::create([
+            'test_id' => $test->id,
+            'user_id' => $this->mahasiswa->id,
+            'started_at' => now(),
+            'finished_at' => null,
+            'question_ids' => [$q1->id],
+        ]);
+        $this->assertNull($attempt2->finished_at);
+
+        // 3. Duplikasi users.nomor_induk non-kosong ditolak, sementara NULL dan '' tetap diperbolehkan
+        $duplicateNomorIndukThrown = false;
+        try {
+            User::create([
+                'name' => 'Duplicate NIM',
+                'email' => 'dup_nim@unib.ac.id',
+                'password' => bcrypt('password'),
+                'role' => 'mahasiswa',
+                'nomor_induk' => $this->mahasiswa->nomor_induk,
+            ]);
+        } catch (QueryException) {
+            $duplicateNomorIndukThrown = true;
+        }
+        $this->assertTrue($duplicateNomorIndukThrown);
+
+        $nullNim1 = User::create(['name' => 'Null NIM 1', 'email' => 'null1@unib.ac.id', 'password' => bcrypt('password'), 'role' => 'admin', 'nomor_induk' => null]);
+        $nullNim2 = User::create(['name' => 'Null NIM 2', 'email' => 'null2@unib.ac.id', 'password' => bcrypt('password'), 'role' => 'admin', 'nomor_induk' => null]);
+        $emptyNim1 = User::create(['name' => 'Empty NIM 1', 'email' => 'empty1@unib.ac.id', 'password' => bcrypt('password'), 'role' => 'admin', 'nomor_induk' => '']);
+        $emptyNim2 = User::create(['name' => 'Empty NIM 2', 'email' => 'empty2@unib.ac.id', 'password' => bcrypt('password'), 'role' => 'admin', 'nomor_induk' => '']);
+        $this->assertNotEquals($nullNim1->id, $nullNim2->id);
+        $this->assertNotEquals($emptyNim1->id, $emptyNim2->id);
+    }
+
+    public function test_ujian_view_renders_attempt_doubt_storage_and_timer_hooks(): void
+    {
+        $test = Test::create([
+            'dosen_id' => $this->dosen->id,
+            'judul' => 'Ujian View Hooks Check',
+            'tipe_ujian' => 'pilihan_ganda',
+            'tanggal' => now()->toDateString(),
+            'jam_mulai' => '00:00',
+            'jam_selesai' => '23:59',
+            'durasi' => 60,
+            'sifat' => 'fleksibel',
+            'jumlah_soal_tampil' => 1,
+        ]);
+
+        Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q1', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
+
+        $response = $this->actingAs($this->mahasiswa)->get(route('mhs.mulai', $test));
+        $attempt = Attempt::where('test_id', $test->id)->where('user_id', $this->mahasiswa->id)->firstOrFail();
+
+        $response->assertOk()
+            ->assertViewHas('attempt')
+            ->assertSee('ujian_ragu_attempt_'.$attempt->id, false)
+            ->assertSee('autosave-status', false)
+            ->assertSee('visibilitychange', false);
     }
 }

@@ -1,13 +1,16 @@
 @extends('layouts.app')
 @section('title',$test->judul)
 @section('content')
-<div class="timer">Sisa waktu: <span id="t">--:--:--</span></div>
+<div class="timer" style="display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap">
+  <span>Sisa waktu: <span id="t">--:--:--</span></span>
+  <span id="autosave-status" aria-live="polite" style="font-size:12px;font-weight:600;padding:3px 10px;border-radius:12px;background:rgba(255,255,255,.15);color:#e6f4ea">Tersimpan</span>
+</div>
 <div class="container">
   <div class="page-heading"><a href="{{ route('mhs.index') }}" class="back-button" aria-label="Kembali ke daftar ujian" title="Kembali ke daftar ujian"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></a><h2>{{ $test->judul }}</h2></div><hr>
   <form method="POST" action="{{ route('mhs.kirim',$test) }}" id="f">@csrf
     @if($questions->isEmpty())
       <div class="alert err">Belum ada soal untuk ujian ini.</div>
-      <button class="btn btn-blue" onclick="return confirm('Kumpulkan jawaban sekarang?')">Kumpulkan</button>
+      <button type="submit" class="btn btn-blue submit-exam-btn">Kumpulkan</button>
     @else
       <div class="panel" style="margin-bottom:16px">
         <b>Nomor soal</b>
@@ -50,30 +53,130 @@
           </div>
         </section>
       @endforeach
-      <button class="btn btn-blue" onclick="return confirm('Kumpulkan jawaban sekarang?')">Kumpulkan</button>
+      <button type="submit" class="btn btn-blue submit-exam-btn">Kumpulkan</button>
     @endif
   </form>
 </div>
 <script>
-let s = {{ (int)$sisaDetik }};
+const endTimeMs = Date.now() + ({{ (int)$sisaDetik }} * 1000);
 const el = document.getElementById('t');
 const form = document.getElementById('f');
-(function tick(){
-  const h=String(Math.floor(s/3600)).padStart(2,'0'), m=String(Math.floor(s%3600/60)).padStart(2,'0'), d=String(s%60).padStart(2,'0');
-  el.textContent = h+':'+m+':'+d;
-  if(s<=0){ form.submit(); return; }
-  s--; setTimeout(tick,1000);
-})();
+const autosaveStatusEl = document.getElementById('autosave-status');
+const doubtStorageKey = "ujian_ragu_attempt_{{ $attempt->id }}";
+const autosaveTimers = {};
+const retryTimers = {};
+const saveSeq = {};
+let isSubmitting = false;
+let countdownTimerId = null;
+
+function clearDoubtStorage() {
+  try {
+    sessionStorage.removeItem(doubtStorageKey);
+  } catch (e) {}
+}
+
+function clearPendingTimers() {
+  if (countdownTimerId !== null) {
+    clearInterval(countdownTimerId);
+    countdownTimerId = null;
+  }
+  Object.keys(autosaveTimers).forEach(qid => clearTimeout(autosaveTimers[qid]));
+  Object.keys(retryTimers).forEach(qid => clearTimeout(retryTimers[qid]));
+}
+
+function submitExam(force) {
+  if (isSubmitting) {
+    return;
+  }
+  isSubmitting = true;
+  clearPendingTimers();
+  clearDoubtStorage();
+  document.querySelectorAll('.submit-exam-btn').forEach(btn => {
+    btn.disabled = true;
+  });
+  if (force) {
+    form.submit();
+  }
+}
+
+if (form) {
+  form.addEventListener('submit', event => {
+    if (isSubmitting) {
+      event.preventDefault();
+      return;
+    }
+    if (!confirm('Kumpulkan jawaban sekarang?')) {
+      event.preventDefault();
+      return;
+    }
+    submitExam(false);
+  });
+}
+
+function getRemainingSeconds() {
+  return Math.max(0, Math.ceil((endTimeMs - Date.now()) / 1000));
+}
+
+function updateTimer() {
+  const remaining = getRemainingSeconds();
+  const h = String(Math.floor(remaining / 3600)).padStart(2, '0');
+  const m = String(Math.floor((remaining % 3600) / 60)).padStart(2, '0');
+  const d = String(remaining % 60).padStart(2, '0');
+  el.textContent = h + ':' + m + ':' + d;
+  if (remaining <= 0) {
+    submitExam(true);
+  }
+}
+
+updateTimer();
+countdownTimerId = setInterval(updateTimer, 500);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) {
+    updateTimer();
+  }
+});
 
 const questions = [...document.querySelectorAll('.exam-question')];
 const numbers = [...document.querySelectorAll('.question-number')];
 let current = 0;
 const doubtful = new Set();
+
+function persistDoubtful() {
+  try {
+    sessionStorage.setItem(doubtStorageKey, JSON.stringify([...doubtful]));
+  } catch (e) {}
+}
+
+function loadDoubtful() {
+  try {
+    const raw = sessionStorage.getItem(doubtStorageKey);
+    if (!raw) {
+      return;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      parsed.forEach(idx => {
+        if (Number.isInteger(idx) && idx >= 0 && idx < questions.length) {
+          doubtful.add(idx);
+          const btn = questions[idx].querySelector('.mark-doubt');
+          if (btn) {
+            btn.textContent = 'Hapus tanda ragu';
+          }
+        }
+      });
+    }
+  } catch (e) {}
+}
+
 function answered(index) {
   return [...questions[index].querySelectorAll('input[type="radio"]')].some(input => input.checked)
     || [...questions[index].querySelectorAll('textarea')].some(input => input.value.trim() !== '');
 }
+
 function render() {
+  if (questions.length === 0) {
+    return;
+  }
   questions.forEach((question, index) => question.hidden = index !== current);
   numbers.forEach((button, index) => {
     const isDoubtful = doubtful.has(index);
@@ -87,33 +190,71 @@ function render() {
   prev.disabled = current === 0;
   next.disabled = current === questions.length - 1;
 }
-numbers.forEach(button => button.addEventListener('click', () => {
-  current = Number(button.dataset.index);
-  render();
-}));
-questions.forEach((question, index) => {
-  question.querySelectorAll('.answer-input').forEach(input => input.addEventListener('input', render));
-  question.querySelector('.prev-question').addEventListener('click', () => { if (index > 0) { current = index - 1; render(); } });
-  question.querySelector('.next-question').addEventListener('click', () => { if (index < questions.length - 1) { current = index + 1; render(); } });
-  question.querySelector('.mark-doubt').addEventListener('click', event => {
-    if (doubtful.has(index)) {
-      doubtful.delete(index);
-      event.currentTarget.textContent = 'Tandai ragu-ragu';
-    } else {
-      doubtful.add(index);
-      event.currentTarget.textContent = 'Hapus tanda ragu';
-    }
+
+if (questions.length > 0) {
+  loadDoubtful();
+  numbers.forEach(button => button.addEventListener('click', () => {
+    current = Number(button.dataset.index);
     render();
+  }));
+  questions.forEach((question, index) => {
+    question.querySelectorAll('.answer-input').forEach(input => input.addEventListener('input', render));
+    question.querySelector('.prev-question').addEventListener('click', () => { if (index > 0) { current = index - 1; render(); } });
+    question.querySelector('.next-question').addEventListener('click', () => { if (index < questions.length - 1) { current = index + 1; render(); } });
+    question.querySelector('.mark-doubt').addEventListener('click', event => {
+      if (doubtful.has(index)) {
+        doubtful.delete(index);
+        event.currentTarget.textContent = 'Tandai ragu-ragu';
+      } else {
+        doubtful.add(index);
+        event.currentTarget.textContent = 'Hapus tanda ragu';
+      }
+      persistDoubtful();
+      render();
+    });
   });
-});
-render();
+  render();
+}
 
 // Autosave Engine Real-Time
 const autosaveUrl = "{{ route('mhs.autosave', $test) }}";
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || "{{ csrf_token() }}";
-const autosaveTimers = {};
 
-function saveAnswer(qid, payload) {
+function setAutosaveStatus(state, text) {
+  if (!autosaveStatusEl) {
+    return;
+  }
+  const palette = {
+    saving: { bg: 'rgba(255,255,255,.2)', color: '#fff3cd' },
+    saved: { bg: 'rgba(255,255,255,.15)', color: '#e6f4ea' },
+    retrying: { bg: '#f2c94c', color: '#111' },
+    error: { bg: '#e0393e', color: '#fff' },
+  };
+  const style = palette[state] || palette.saved;
+  autosaveStatusEl.textContent = text;
+  autosaveStatusEl.style.backgroundColor = style.bg;
+  autosaveStatusEl.style.color = style.color;
+}
+
+function formatTimeNow() {
+  const now = new Date();
+  return String(now.getHours()).padStart(2, '0')
+    + ':' + String(now.getMinutes()).padStart(2, '0')
+    + ':' + String(now.getSeconds()).padStart(2, '0');
+}
+
+function saveAnswer(qid, payload, attemptNum = 0, seq = null) {
+  if (seq === null) {
+    saveSeq[qid] = (saveSeq[qid] || 0) + 1;
+    seq = saveSeq[qid];
+    clearTimeout(retryTimers[qid]);
+    setAutosaveStatus('saving', 'Menyimpan...');
+  }
+
+  if (isSubmitting || seq !== saveSeq[qid]) {
+    return;
+  }
+
   fetch(autosaveUrl, {
     method: 'POST',
     headers: {
@@ -125,11 +266,38 @@ function saveAnswer(qid, payload) {
     body: JSON.stringify(Object.assign({ question_id: qid }, payload))
   }).then(async res => {
     if (res.status === 409) {
+      isSubmitting = true;
+      clearPendingTimers();
+      clearDoubtStorage();
       const data = await res.json();
       alert(data.message || 'Waktu ujian telah habis.');
       window.location.href = data.redirect || "{{ route('mhs.hasil', $test) }}";
+      return;
     }
-  }).catch(err => console.error('Autosave error:', err));
+
+    if (!res.ok) {
+      const err = new Error('HTTP ' + res.status);
+      err.status = res.status;
+      throw err;
+    }
+
+    if (seq === saveSeq[qid]) {
+      setAutosaveStatus('saved', 'Tersimpan ' + formatTimeNow());
+    }
+  }).catch(err => {
+    if (isSubmitting || seq !== saveSeq[qid]) {
+      return;
+    }
+    const retryable = !err.status || err.status >= 500;
+    if (retryable && attemptNum < 2) {
+      setAutosaveStatus('retrying', 'Gagal menyimpan, mencoba ulang...');
+      retryTimers[qid] = setTimeout(() => {
+        saveAnswer(qid, payload, attemptNum + 1, seq);
+      }, (attemptNum + 1) * 1500);
+      return;
+    }
+    setAutosaveStatus('error', 'Gagal tersimpan (cek koneksi)');
+  });
 }
 
 document.querySelectorAll('input[type="radio"].answer-input').forEach(radio => {

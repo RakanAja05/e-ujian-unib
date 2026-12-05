@@ -40,9 +40,9 @@
 - Multiple-choice remedial is allowed only when `finished_at !== null`, `nilai < kkm`, and `test.berlangsung($user)` is true.
 
 ## Supabase PostgreSQL Rules
-- If using Supabase Transaction Pooler (port `6543`), `config/database.php` `pgsql` connection MUST enable `PDO::ATTR_EMULATE_PREPARES => true`.
-- Keep DB transactions short; avoid N+1 queries inside polling (`liveMonitoring`) and submit loops (`kirim`) to prevent pool exhaustion alongside DB-backed sessions/cache.
-- Enforce critical invariants at DB level with Postgres-safe constraints/indexes (e.g. `UNIQUE(attempt_id, question_id)` on `answers`, `UNIQUE(classroom_id, user_id)` on `classroom_user`, `UNIQUE(test_id, classroom_id)` on `test_schedules`, partial unique index for active attempts, eager-load `schedules.classroom` and `enrolledClassrooms` before calling `Test::selesai()`/`berlangsung()`).
+- Supabase Transaction Pooler (port `6543`): `config/database.php` `pgsql` connection sets `PDO::ATTR_EMULATE_PREPARES => true` automatically when `DB_PORT=6543`, or explicitly via `DB_PGSQL_EMULATE_PREPARES=true|false`. Keep disabled on Session Pooler (`5432`).
+- Keep DB transactions short; avoid N+1 queries inside polling (`liveMonitoring`) and submit loops (`kirim` via batch `Answer::upsert`) to prevent pool exhaustion alongside DB-backed sessions/cache.
+- Enforce critical invariants at DB level with Postgres/SQLite-safe constraints/indexes (`answers_attempt_question_unique` on `answers(attempt_id, question_id)`, partial `attempts_active_test_user_unique` on `attempts(test_id, user_id) WHERE finished_at IS NULL`, partial `users_nomor_induk_unique` on `users(nomor_induk) WHERE nomor_induk IS NOT NULL AND nomor_induk <> ''`, `UNIQUE(classroom_id, user_id)` on `classroom_user`, `UNIQUE(test_id, classroom_id)` on `test_schedules`; eager-load `schedules.classroom` and `enrolledClassrooms` before calling `Test::selesai()`/`berlangsung()`).
 
 ## Coding & Repo Rules
 - Read-only / minimal token budget: never read `vendor/`, `node_modules/`, `public/build/`, `storage/`, `bootstrap/cache/`, or lockfiles.

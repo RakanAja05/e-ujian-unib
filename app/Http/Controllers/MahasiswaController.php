@@ -64,7 +64,7 @@ class MahasiswaController extends Controller
 
         $userId = $user->id;
 
-        $result = DB::transaction(function () use ($test, $userId) {
+        $result = DB::transaction(function () use ($test, $user, $userId) {
             // Lock baris user untuk serialisasi per mahasiswa (mencegah double attempt simultan)
             User::where('id', $userId)->lockForUpdate()->first();
 
@@ -75,6 +75,7 @@ class MahasiswaController extends Controller
 
             // Tugas 4: Jika attempt belum selesai tapi deadline sudah lewat, auto-finalize
             if ($attempt && $attempt->finished_at === null) {
+                $attempt->setRelation('user', $user);
                 $deadline = $this->deadline($attempt, $test);
                 if (now()->gt($deadline)) {
                     $this->finalizeAttempt($attempt, $test, $deadline);
@@ -88,7 +89,7 @@ class MahasiswaController extends Controller
                 $canRemedial = ($test->tipe_ujian === 'pilihan_ganda' || empty($test->tipe_ujian))
                     && $attempt->nilai !== null
                     && (float) $attempt->nilai < (float) $kkm
-                    && $test->berlangsung(auth()->user());
+                    && $test->berlangsung($user);
 
                 if (! $canRemedial) {
                     return redirect()->route('mhs.hasil', $test);
@@ -100,7 +101,7 @@ class MahasiswaController extends Controller
 
             // Jika belum ada attempt atau sedang memulai remedial baru
             if (! $attempt) {
-                if (! $test->berlangsung(auth()->user())) {
+                if (! $test->berlangsung($user)) {
                     return back()->with('err', 'Tes belum dibuka atau sudah berakhir.');
                 }
 
@@ -145,6 +146,7 @@ class MahasiswaController extends Controller
         }
 
         $attempt = $result;
+        $attempt->setRelation('user', $user);
         $deadline = $this->deadline($attempt, $test);
 
         if (! empty($attempt->question_ids) && is_array($attempt->question_ids)) {
@@ -159,6 +161,7 @@ class MahasiswaController extends Controller
 
         return view('mahasiswa.ujian', [
             'test' => $test,
+            'attempt' => $attempt,
             'questions' => $questions,
             'sisaDetik' => max(0, now()->diffInSeconds($deadline, false)),
             'savedAnswers' => $attempt->answers()->get()->keyBy('question_id'),
@@ -168,86 +171,121 @@ class MahasiswaController extends Controller
     public function autosave(Request $r, Test $test)
     {
         $test->loadMissing('schedules');
-        auth()->user()->loadMissing('enrolledClassrooms:id');
+        $user = auth()->user();
+        $user->loadMissing('enrolledClassrooms:id');
 
-        if (! $test->isAccessibleBy(auth()->user())) {
+        if (! $test->isAccessibleBy($user)) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Ujian ini tidak diperuntukkan bagi kelas Anda.',
             ], 403);
         }
 
-        $attempt = Attempt::where('test_id', $test->id)
-            ->where('user_id', auth()->id())
-            ->latest('id')
-            ->first();
-
-        if (! $attempt) {
-            return response()->json([
-                'status' => 'error',
-                'message' => 'Sesi ujian tidak ditemukan. Silakan mulai ujian terlebih dahulu.',
-            ], 404);
-        }
-
-        $deadline = $this->deadline($attempt, $test);
-
-        if ($attempt->finished_at !== null || now()->gt($deadline)) {
-            if ($attempt->finished_at === null) {
-                $this->finalizeAttempt($attempt, $test, $deadline);
-            }
-
-            return response()->json([
-                'expired' => true,
-                'message' => 'Waktu ujian telah habis.',
-                'redirect' => route('mhs.hasil', $test),
-            ], 409);
-        }
-
         $validated = $r->validate([
-            'question_id' => 'required|exists:questions,id',
+            'question_id' => 'required|integer|exists:questions,id',
             'pilihan' => 'nullable|in:a,b,c,d',
             'jawaban' => 'nullable|in:a,b,c,d',
             'jawaban_essai' => 'nullable|string|max:65535',
         ]);
 
-        $question = $test->questions()->where('id', $validated['question_id'])->firstOrFail();
+        $question = $test->questions()->where('id', $validated['question_id'])->first();
 
-        $pilihan = $validated['pilihan'] ?? $validated['jawaban'] ?? null;
-        $isPilgan = ($test->tipe_ujian === 'pilihan_ganda' || empty($test->tipe_ujian));
+        return DB::transaction(function () use ($test, $user, $validated, $question) {
+            $attempt = Attempt::where('test_id', $test->id)
+                ->where('user_id', $user->id)
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
 
-        $attributes = [];
-
-        if ($isPilgan && $pilihan !== null) {
-            $isBenar = (strtolower($pilihan) === strtolower($question->jawaban_benar));
-            $attributes['jawaban'] = $pilihan;
-            $attributes['benar'] = $isBenar;
-        } elseif (! $isPilgan && array_key_exists('jawaban_essai', $validated)) {
-            $attributes['jawaban_essai'] = $validated['jawaban_essai'] ?? '';
-            $attributes['benar'] = false;
-        } else {
-            if ($pilihan !== null) {
-                $attributes['jawaban'] = $pilihan;
-                $attributes['benar'] = (strtolower($pilihan) === strtolower($question->jawaban_benar));
+            if (! $attempt) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Sesi ujian tidak ditemukan. Silakan mulai ujian terlebih dahulu.',
+                ], 404);
             }
-            if (array_key_exists('jawaban_essai', $validated)) {
-                $attributes['jawaban_essai'] = $validated['jawaban_essai'] ?? '';
-            }
-        }
 
-        $answer = Answer::updateOrCreate(
-            [
+            $attempt->setRelation('user', $user);
+            $deadline = $this->deadline($attempt, $test);
+            $wasFinished = $attempt->finished_at !== null;
+
+            if ($wasFinished || now()->gt($deadline)) {
+                if (! $wasFinished) {
+                    $this->finalizeAttempt($attempt, $test, $deadline);
+                }
+
+                return response()->json([
+                    'expired' => true,
+                    'message' => $wasFinished ? 'Ujian sudah diselesaikan.' : 'Waktu ujian telah habis.',
+                    'redirect' => route('mhs.hasil', $test),
+                ], 409);
+            }
+
+            $allowedIds = is_array($attempt->question_ids)
+                ? array_map('intval', $attempt->question_ids)
+                : [];
+
+            if (! $question || (! empty($allowedIds) && ! in_array((int) $validated['question_id'], $allowedIds, true))) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'Soal tidak termasuk dalam daftar soal sesi ujian Anda.',
+                ], 422);
+            }
+
+            $pilihan = $validated['pilihan'] ?? $validated['jawaban'] ?? null;
+            $isPilgan = ($test->tipe_ujian === 'pilihan_ganda' || empty($test->tipe_ujian));
+            $now = now();
+            $nowStr = $now->toDateTimeString();
+
+            $row = [
                 'attempt_id' => $attempt->id,
                 'question_id' => $question->id,
-            ],
-            $attributes
-        );
+                'jawaban' => null,
+                'jawaban_essai' => null,
+                'benar' => false,
+                'created_at' => $nowStr,
+                'updated_at' => $nowStr,
+            ];
+            $updateColumns = [];
 
-        $attempt->touch();
+            if ($isPilgan && $pilihan !== null) {
+                $row['jawaban'] = $pilihan;
+                $row['benar'] = strtolower($pilihan) === strtolower((string) $question->jawaban_benar);
+                $updateColumns = ['jawaban', 'benar', 'updated_at'];
+            } elseif (! $isPilgan && array_key_exists('jawaban_essai', $validated)) {
+                $row['jawaban_essai'] = $validated['jawaban_essai'] ?? '';
+                $row['benar'] = false;
+                $updateColumns = ['jawaban_essai', 'benar', 'updated_at'];
+            } else {
+                if ($pilihan !== null) {
+                    $row['jawaban'] = $pilihan;
+                    $row['benar'] = strtolower($pilihan) === strtolower((string) $question->jawaban_benar);
+                    $updateColumns[] = 'jawaban';
+                    $updateColumns[] = 'benar';
+                }
+                if (array_key_exists('jawaban_essai', $validated)) {
+                    $row['jawaban_essai'] = $validated['jawaban_essai'] ?? '';
+                    $updateColumns[] = 'jawaban_essai';
+                }
+                if (! empty($updateColumns)) {
+                    $updateColumns[] = 'updated_at';
+                }
+            }
 
-        return response()->json([
-            'status' => 'saved',
-            'updated_at' => $answer->updated_at->toIso8601String(),
-        ]);
+            if (! empty($updateColumns)) {
+                Answer::upsert(
+                    [$row],
+                    ['attempt_id', 'question_id'],
+                    array_values(array_unique($updateColumns))
+                );
+            }
+
+            $attempt->touch();
+
+            return response()->json([
+                'status' => 'saved',
+                'updated_at' => $now->toIso8601String(),
+            ]);
+        });
     }
 
     public function remedial(Request $r, Test $test)
@@ -265,31 +303,11 @@ class MahasiswaController extends Controller
     public function kirim(Request $r, Test $test)
     {
         $test->loadMissing('schedules');
-        auth()->user()->loadMissing('enrolledClassrooms:id');
+        $user = auth()->user();
+        $user->loadMissing('enrolledClassrooms:id');
 
-        if (! $test->isAccessibleBy(auth()->user())) {
+        if (! $test->isAccessibleBy($user)) {
             abort(403, 'Ujian ini tidak diperuntukkan bagi kelas Anda.');
-        }
-
-        $attempt = Attempt::where('test_id', $test->id)
-            ->where('user_id', auth()->id())
-            ->latest('id')
-            ->firstOrFail();
-
-        // Idempotensi kirim: jika attempt sudah selesai, jangan dinilai ulang dan jangan menimpa nilai
-        if ($attempt->finished_at !== null) {
-            return redirect()->route('mhs.hasil', $test);
-        }
-
-        $deadline = $this->deadline($attempt, $test);
-        $graceSeconds = (int) config('exam.submit_grace_seconds', 60);
-        $deadlineWithGrace = $deadline->copy()->addSeconds($graceSeconds);
-
-        if (now()->gt($deadlineWithGrace)) {
-            // Lewat batas toleransi (grace period): abaikan payload baru, finalize dari DB
-            $this->finalizeAttempt($attempt, $test, $deadline);
-
-            return redirect()->route('mhs.hasil', $test)->with('err', 'Waktu ujian telah habis.');
         }
 
         $validated = $r->validate([
@@ -301,70 +319,113 @@ class MahasiswaController extends Controller
         $jawab = $validated['jawaban'] ?? [];
         $jawabanEssai = $validated['jawaban_essai'] ?? [];
 
-        if (! empty($attempt->question_ids) && is_array($attempt->question_ids)) {
-            // Tugas 3: Ambil hanya soal yang MASIH ADA di database
-            $questions = $test->questions()
-                ->whereIn('id', $attempt->question_ids)
-                ->get()
-                ->sortBy(fn ($q) => array_search($q->id, $attempt->question_ids))
-                ->values();
-        } else {
-            $questions = $test->questions;
-        }
+        $result = DB::transaction(function () use ($test, $user, $jawab, $jawabanEssai) {
+            $attempt = Attempt::where('test_id', $test->id)
+                ->where('user_id', $user->id)
+                ->latest('id')
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $pilihanGanda = $questions->where('tipe', 'pilihan_ganda');
-        $benar = 0;
+            // Idempotensi kirim: jika attempt sudah selesai, jangan dinilai ulang dan jangan menimpa nilai
+            if ($attempt->finished_at !== null) {
+                return ['err' => null];
+            }
 
-        foreach ($questions as $q) {
-            if ($q->tipe === 'pilihan_ganda') {
-                $j = $jawab[$q->id] ?? null;
-                $ok = ($j !== null && $j === $q->jawaban_benar);
-                $benar += $ok ? 1 : 0;
+            $attempt->setRelation('user', $user);
+            $deadline = $this->deadline($attempt, $test);
+            $graceSeconds = (int) config('exam.submit_grace_seconds', 60);
+            $deadlineWithGrace = $deadline->copy()->addSeconds($graceSeconds);
 
-                Answer::updateOrCreate(
-                    [
-                        'attempt_id' => $attempt->id,
-                        'question_id' => $q->id,
-                    ],
-                    [
-                        'jawaban' => $j,
-                        'benar' => $ok,
-                    ]
-                );
+            if (now()->gt($deadlineWithGrace)) {
+                // Lewat batas toleransi (grace period): abaikan payload baru, finalize dari DB
+                $this->finalizeAttempt($attempt, $test, $deadline);
+
+                return ['err' => 'Waktu ujian telah habis.'];
+            }
+
+            if (! empty($attempt->question_ids) && is_array($attempt->question_ids)) {
+                // Tugas 3: Ambil hanya soal yang MASIH ADA di database
+                $questions = $test->questions()
+                    ->whereIn('id', $attempt->question_ids)
+                    ->get()
+                    ->sortBy(fn ($q) => array_search($q->id, $attempt->question_ids))
+                    ->values();
             } else {
-                $essay = $jawabanEssai[$q->id] ?? null;
-                $existing = Answer::where('attempt_id', $attempt->id)->where('question_id', $q->id)->first();
+                $questions = $test->questions()->get();
+            }
 
-                Answer::updateOrCreate(
-                    [
+            $existingAnswers = $attempt->answers()->get()->keyBy('question_id');
+            $pilihanGanda = $questions->where('tipe', 'pilihan_ganda');
+            $benar = 0;
+            $nowStr = now()->toDateTimeString();
+            $upsertRows = [];
+
+            foreach ($questions as $q) {
+                $existing = $existingAnswers->get($q->id);
+
+                if ($q->tipe === 'pilihan_ganda') {
+                    $submitted = $jawab[$q->id] ?? null;
+                    $effectiveJawaban = ($submitted !== null && $submitted !== '') ? $submitted : $existing?->jawaban;
+                    $ok = ($effectiveJawaban !== null && strtolower($effectiveJawaban) === strtolower((string) $q->jawaban_benar));
+                    $benar += $ok ? 1 : 0;
+
+                    $upsertRows[] = [
                         'attempt_id' => $attempt->id,
                         'question_id' => $q->id,
-                    ],
-                    [
-                        'jawaban_essai' => $essay !== null ? $essay : ($existing?->jawaban_essai ?? ''),
+                        'jawaban' => $effectiveJawaban,
+                        'jawaban_essai' => $existing?->jawaban_essai,
+                        'benar' => $ok,
+                        'created_at' => $nowStr,
+                        'updated_at' => $nowStr,
+                    ];
+                } else {
+                    $submittedEssay = $jawabanEssai[$q->id] ?? null;
+                    $effectiveEssay = ($submittedEssay !== null && trim($submittedEssay) !== '')
+                        ? $submittedEssay
+                        : ($existing?->jawaban_essai ?? '');
+
+                    $upsertRows[] = [
+                        'attempt_id' => $attempt->id,
+                        'question_id' => $q->id,
+                        'jawaban' => $existing?->jawaban,
+                        'jawaban_essai' => $effectiveEssay,
                         'benar' => false,
-                    ]
+                        'created_at' => $nowStr,
+                        'updated_at' => $nowStr,
+                    ];
+                }
+            }
+
+            if (! empty($upsertRows)) {
+                Answer::upsert(
+                    $upsertRows,
+                    ['attempt_id', 'question_id'],
+                    ['jawaban', 'jawaban_essai', 'benar', 'updated_at']
                 );
             }
-        }
 
-        // Jika tipe ujian adalah essai, nilai bernilai null (status: Menunggu Penilaian)
-        // Jika pilihan ganda, pembagi = jumlah soal yang MASIH ADA di database
-        if ($test->tipe_ujian === 'essai') {
-            $nilai = null;
-        } else {
-            // Tugas 3: pembagi = jumlah soal pilgan yang MASIH ADA di database
-            // Jika 0, nilai = 0 tanpa division by zero error
-            $pembagi = $pilihanGanda->count();
-            $nilai = $pembagi > 0 ? round($benar / $pembagi * 100, 2) : 0;
-        }
+            // Jika tipe ujian adalah essai, nilai bernilai null (status: Menunggu Penilaian)
+            // Jika pilihan ganda, pembagi = jumlah soal yang MASIH ADA di database
+            if ($test->tipe_ujian === 'essai') {
+                $nilai = null;
+            } else {
+                // Tugas 3: pembagi = jumlah soal pilgan yang MASIH ADA di database
+                // Jika 0, nilai = 0 tanpa division by zero error
+                $pembagi = $pilihanGanda->count();
+                $nilai = $pembagi > 0 ? round($benar / $pembagi * 100, 2) : 0;
+            }
 
-        $attempt->update([
-            'finished_at' => now()->min($this->deadline($attempt, $test)),
-            'nilai' => $nilai,
-        ]);
+            $attempt->update([
+                'finished_at' => now()->min($deadline),
+                'nilai' => $nilai,
+            ]);
 
-        return redirect()->route('mhs.hasil', $test);
+            return ['err' => null];
+        });
+
+        $redirect = redirect()->route('mhs.hasil', $test);
+
+        return $result['err'] !== null ? $redirect->with('err', $result['err']) : $redirect;
     }
 
     public function hasil(Test $test)
