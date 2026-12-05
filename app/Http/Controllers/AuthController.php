@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
@@ -41,6 +42,12 @@ class AuthController extends Controller
         $user = User::where('email', $cred['email'])->first();
         if (!$user || !Hash::check($cred['password'], $user->password)) {
             return back()->withErrors(['email' => 'Email atau password salah.'])->onlyInput('email');
+        }
+
+        if ($user->status === 'nonaktif') {
+            return back()->withErrors([
+                'email' => 'Akun Anda berstatus nonaktif. Silakan hubungi administrator.',
+            ])->onlyInput('email');
         }
 
         // 1. Larangan Multi-Device saat Mahasiswa sedang Ujian Aktif
@@ -87,11 +94,11 @@ class AuthController extends Controller
             'name' => 'required|string|max:255',
             'email' => 'required|email|unique:users',
             'nomor_induk' => 'required|string|max:30',
-            'role' => 'required|in:mahasiswa,dosen',
             'prodi' => 'nullable|string|max:255',
             'kelas' => 'nullable|string|max:10',
             'password' => 'required|min:6|confirmed',
         ]);
+        $data['role'] = 'mahasiswa';
         Auth::login(User::create($data));
         return redirect()->route('dashboard');
     }
@@ -111,11 +118,11 @@ class AuthController extends Controller
     {
         try {
             $g = Socialite::driver('google')->user();
-        } catch (\Laravel\Socialite\Two\InvalidStateException $e) {
-            $g = Socialite::driver('google')->stateless()->user();
         } catch (\Throwable $e) {
+            Log::error('Autentikasi Google gagal.', ['exception' => $e->getMessage(), 'type' => $e::class]);
+
             return redirect()->route('login')->withErrors([
-                'email' => 'Gagal autentikasi Google: ' . $e->getMessage(),
+                'email' => 'Gagal masuk dengan Google. Silakan coba lagi.',
             ]);
         }
 
@@ -135,6 +142,12 @@ class AuthController extends Controller
                 'role' => 'mahasiswa'
             ]
         );
+
+        if ($user->status === 'nonaktif') {
+            return redirect()->route('login')->withErrors([
+                'email' => 'Akun Anda berstatus nonaktif. Silakan hubungi administrator.',
+            ]);
+        }
 
         // Proteksi login multi-device saat ujian
         if ($user->role === 'mahasiswa') {
@@ -183,6 +196,13 @@ class AuthController extends Controller
             $r->session()->forget(self::GOOGLE_OTP_SESSION);
             return redirect()->route('login')->withErrors([
                 'email' => 'Kode OTP tidak valid atau sudah kedaluwarsa. Silakan masuk dengan Google lagi.',
+            ]);
+        }
+
+        if ($user->status === 'nonaktif') {
+            $r->session()->forget(self::GOOGLE_OTP_SESSION);
+            return redirect()->route('login')->withErrors([
+                'email' => 'Akun Anda berstatus nonaktif. Silakan hubungi administrator.',
             ]);
         }
 

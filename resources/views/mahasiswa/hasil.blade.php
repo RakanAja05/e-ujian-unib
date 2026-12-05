@@ -12,14 +12,16 @@
       <div style="margin-top:8px">Jawaban esai ditampilkan untuk ditinjau. Nilai otomatis hanya menghitung soal pilihan ganda.</div>
     @endif
   </div>
+  @php $showAnswerKey = $showAnswerKey ?? $test->selesai(auth()->user()); @endphp
   <h3>Pembahasan</h3>
+  @if(!$showAnswerKey)<div class="alert" style="background:#eef4fc;color:#1d2b6b">Kunci jawaban baru ditampilkan setelah jadwal ujian berakhir.</div>@endif
   @foreach($attempt->answers as $i => $a)
-  <div class="card" style="margin-bottom:12px"><div class="body {{ $a->benar ? 'good' : 'bad' }}">
+  <div class="card" style="margin-bottom:12px"><div class="body {{ $showAnswerKey ? ($a->benar ? 'good' : 'bad') : '' }}">
     <b>{{ $i+1 }}. [{{ $a->question->tipe === 'essai' ? 'Esai' : 'Pilihan Ganda' }}] {{ $a->question->pertanyaan }}</b>
     @if($a->question->tipe === 'essai')
       <div>Jawaban Anda:</div><div style="white-space:pre-wrap">{{ $a->jawaban_essai ?: '-' }}</div>
     @else
-      Jawaban Anda: {{ $a->jawaban ? strtoupper($a->jawaban) : '-' }} &middot; Kunci: {{ strtoupper($a->question->jawaban_benar) }}
+      Jawaban Anda: {{ $a->jawaban ? strtoupper($a->jawaban) : '-' }}@if($showAnswerKey) &middot; Kunci: {{ strtoupper($a->question->jawaban_benar) }}@endif
     @endif
   </div></div>
   @endforeach

@@ -343,11 +343,20 @@ class MahasiswaController extends Controller
 
     public function hasil(Test $test)
     {
+        $test->loadMissing('schedules');
+
         $attempt = Attempt::with('answers.question')
             ->where('test_id', $test->id)
             ->where('user_id', auth()->id())
             ->latest('id')
             ->firstOrFail();
+
+        if ($attempt->finished_at === null) {
+            return redirect()->route('mhs.mulai', $test)
+                ->with('err', 'Ujian masih berlangsung. Selesaikan dan kumpulkan ujian terlebih dahulu untuk melihat hasil.');
+        }
+
+        $showAnswerKey = $test->selesai(auth()->user());
 
         $selesaiEfektif = ($attempt->finished_at ?? now())->min($this->deadline($attempt, $test));
         $durasiDetik = max(0, $attempt->started_at->diffInSeconds($selesaiEfektif, false));
@@ -357,7 +366,7 @@ class MahasiswaController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        return view('mahasiswa.hasil', compact('test', 'attempt', 'durasiDetik', 'allAttempts'));
+        return view('mahasiswa.hasil', compact('test', 'attempt', 'durasiDetik', 'allAttempts', 'showAnswerKey'));
     }
 
     private function finalizeAttempt(Attempt $attempt, Test $test, Carbon $deadline): void
