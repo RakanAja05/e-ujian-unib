@@ -2,70 +2,74 @@
 @section('title', $classroom->nama_matkul . ' (' . $classroom->nama_kelas . ')')
 @section('content')
 <div class="container">
-  @if(session('ok'))<div class="alert ok">{{ session('ok') }}</div>@endif
-  @if(session('err'))<div class="alert err">{{ session('err') }}</div>@endif
-  @if($errors->any())<div class="alert err">{{ $errors->first() }}</div>@endif
+  @if(session('ok'))<div class="alert ok" role="status" aria-live="polite">{{ session('ok') }}</div>@endif
+  @if(session('err'))<div class="alert err" role="alert">{{ session('err') }}</div>@endif
+  @if($errors->any())<div class="alert err" role="alert">{{ $errors->first() }}</div>@endif
 
-  <div class="ws-header">
-    <div class="row" style="gap:12px;flex-wrap:wrap">
+  <section class="ws-header">
+    <div class="ws-header-top">
       <div class="page-heading">
         <a href="{{ route('dosen.index') }}" class="back-button" aria-label="Kembali" title="Kembali">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5m0 0 7-7m-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
         <div>
-          <h2>{{ $classroom->nama_matkul }} ({{ $classroom->nama_kelas }})</h2>
-          <div style="font-size:13px;color:#666;margin-top:2px">
-            {{ $classroom->prodi ?: 'Prodi -' }} &bull; {{ $classroom->semester ?: 'Semester -' }}
-            &bull; Kode: <strong style="color:#1d2b6b;letter-spacing:1px">{{ $classroom->kode_kelas }}</strong>
-            <span class="badge {{ $classroom->is_open ? 'badge-green' : 'badge-red' }}" style="margin-left:6px">
+          <h1>{{ $classroom->nama_matkul }} ({{ $classroom->nama_kelas }})</h1>
+          <div class="ws-meta">
+            <span>{{ $classroom->prodi ?: 'Prodi -' }}</span>
+            <span aria-hidden="true">&bull;</span>
+            <span>{{ $classroom->semester ?: 'Semester -' }}</span>
+            <span aria-hidden="true">&bull;</span>
+            <span>Kode: <span class="code-chip mono" translate="no">{{ $classroom->kode_kelas }}</span></span>
+            <span class="badge {{ $classroom->is_open ? 'badge-green' : 'badge-red' }}">
               {{ $classroom->is_open ? 'Dibuka' : 'Ditutup' }}
             </span>
           </div>
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a href="{{ route('dosen.kelas.edit', $classroom) }}" class="btn btn-blue">Edit Kelas</a>
+
+      <div class="ws-actions">
+        <a href="{{ route('dosen.kelas.edit', $classroom) }}" class="btn btn-gray">Edit Kelas</a>
         <form method="POST" action="{{ route('dosen.kelas.destroy', $classroom) }}" onsubmit="return confirm('Hapus kelas ini beserta keanggotaannya?')">
           @csrf
           @method('DELETE')
-          <button class="btn btn-red">Hapus Kelas</button>
+          <button type="submit" class="btn btn-red">Hapus Kelas</button>
         </form>
       </div>
     </div>
 
     <nav class="ws-tabs" aria-label="Tab ruang kelas">
-      <a href="{{ route('dosen.kelas.show', [$classroom, 'tab' => 'tes']) }}" class="{{ $tab === 'tes' ? 'active' : '' }}">
-        Daftar Tes ({{ $classroom->test_schedules_count }})
+      <a href="{{ route('dosen.kelas.show', [$classroom, 'tab' => 'tes']) }}" class="{{ $tab === 'tes' ? 'active' : '' }}" @if($tab === 'tes') aria-current="page" @endif>
+        <span>Daftar Tes</span>
+        <span class="tab-count">{{ $classroom->test_schedules_count }}</span>
       </a>
-      <a href="{{ route('dosen.kelas.show', [$classroom, 'tab' => 'mahasiswa']) }}" class="{{ $tab === 'mahasiswa' ? 'active' : '' }}">
-        Mahasiswa ({{ $classroom->mahasiswas_count }})
+      <a href="{{ route('dosen.kelas.show', [$classroom, 'tab' => 'mahasiswa']) }}" class="{{ $tab === 'mahasiswa' ? 'active' : '' }}" @if($tab === 'mahasiswa') aria-current="page" @endif>
+        <span>Mahasiswa</span>
+        <span class="tab-count">{{ $classroom->mahasiswas_count }}</span>
       </a>
-      <a href="{{ route('dosen.kelas.show', [$classroom, 'tab' => 'nilai']) }}" class="{{ $tab === 'nilai' ? 'active' : '' }}">
-        Nilai
+      <a href="{{ route('dosen.kelas.show', [$classroom, 'tab' => 'nilai']) }}" class="{{ $tab === 'nilai' ? 'active' : '' }}" @if($tab === 'nilai') aria-current="page" @endif>
+        <span>Nilai</span>
       </a>
     </nav>
-  </div>
+  </section>
 
   @if($tab === 'tes')
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px">
-      <h3 style="margin:0">Tes Terjadwal di Kelas Ini</h3>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <a href="{{ route('dosen.create', ['classroom_id' => $classroom->id]) }}" class="btn btn-blue" style="font-weight:700">+ Buat Tes Baru</a>
-      </div>
+    <div class="section-header">
+      <h2>Tes Terjadwal di Kelas Ini</h2>
+      <a href="{{ route('dosen.create', ['classroom_id' => $classroom->id]) }}" class="btn btn-blue">+ Buat Tes Baru</a>
     </div>
 
-    <div class="panel" style="padding:18px 20px;margin-bottom:20px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
-        <b style="font-size:15px;color:#1d2b6b">+ Jadwalkan Tes yang Sudah Ada</b>
-        <span style="font-size:12px;color:#666">Gunakan ulang kuis yang sudah dibuat di Bank Tes tanpa membuat ulang soal.</span>
+    <div class="panel attach-panel">
+      <div class="attach-panel-head">
+        <b class="attach-panel-title">+ Jadwalkan Tes yang Sudah Ada</b>
+        <span class="attach-panel-desc">Gunakan ulang kuis yang sudah dibuat di Bank Tes tanpa membuat ulang soal.</span>
       </div>
       @if($availableTests->isEmpty())
-        <p style="margin:0;font-size:13px;color:#666">Semua tes milik Anda sudah dijadwalkan di kelas ini, atau belum ada tes di Bank Tes.</p>
+        <p class="muted" style="margin:0;font-size:13.5px">Semua tes milik Anda sudah dijadwalkan di kelas ini, atau belum ada tes di Bank Tes.</p>
       @else
-        <form method="POST" action="{{ route('dosen.kelas.attach-test', $classroom) }}" style="display:grid;grid-template-columns:minmax(220px,2fr) repeat(3,minmax(130px,1fr)) auto;gap:10px;align-items:end">
+        <form method="POST" action="{{ route('dosen.kelas.attach-test', $classroom) }}" class="attach-form-grid">
           @csrf
           <div>
-            <label for="attach-test-id" style="margin:0 0 4px;font-size:12px;color:#555">Pilih Tes</label>
+            <label for="attach-test-id">Pilih Tes</label>
             <select id="attach-test-id" name="test_id" required>
               <option value="">-- Pilih Tes --</option>
               @foreach($availableTests as $avail)
@@ -76,19 +80,19 @@
             </select>
           </div>
           <div>
-            <label for="attach-tanggal" style="margin:0 0 4px;font-size:12px;color:#555">Tanggal</label>
+            <label for="attach-tanggal">Tanggal</label>
             <input id="attach-tanggal" type="date" name="tanggal" value="{{ old('tanggal', now()->format('Y-m-d')) }}" required>
           </div>
           <div>
-            <label for="attach-jam-mulai" style="margin:0 0 4px;font-size:12px;color:#555">Jam Mulai</label>
+            <label for="attach-jam-mulai">Jam Mulai</label>
             <input id="attach-jam-mulai" type="time" name="jam_mulai" value="{{ old('jam_mulai') }}" required>
           </div>
           <div>
-            <label for="attach-jam-selesai" style="margin:0 0 4px;font-size:12px;color:#555">Jam Selesai</label>
+            <label for="attach-jam-selesai">Jam Selesai</label>
             <input id="attach-jam-selesai" type="time" name="jam_selesai" value="{{ old('jam_selesai') }}" required>
           </div>
           <div>
-            <button type="submit" class="btn btn-green" style="color:#111;font-weight:700;padding:10px 16px">Jadwalkan</button>
+            <button type="submit" class="btn btn-green">Jadwalkan</button>
           </div>
         </form>
       @endif
@@ -102,10 +106,10 @@
           $isEnded = $s->selesai();
         @endphp
         @if($t)
-        <div class="card">
+        <article class="card">
           <div class="body">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px">
-              <b style="margin:0">{{ $t->judul }}</b>
+            <div class="card-head">
+              <h3 class="card-title">{{ $t->judul }}</h3>
               @if($isRunning)
                 <span class="badge badge-green">Berlangsung</span>
               @elseif($isEnded)
@@ -114,54 +118,75 @@
                 <span class="badge badge-blue">Akan Datang</span>
               @endif
             </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+
+            <div class="card-badges">
               <span class="badge badge-blue">{{ $t->tipe_ujian_label }}</span>
               <span class="badge badge-yellow">{{ ucfirst($t->sifat) }}</span>
-              <span class="badge badge-gray">{{ $t->questions_count ?? 0 }} Soal</span>
+              <span class="badge badge-gray tabular-nums">{{ $t->questions_count ?? 0 }} Soal</span>
             </div>
-            Tanggal : {{ $s->tanggal_indo }}<br>
-            Waktu : {{ $s->waktu }}<br>
-            Durasi : {{ $t->durasi }} Menit &bull; KKM : {{ $t->kkm ?? 70 }}
+
+            <div class="card-meta">
+              <div class="card-meta-row">
+                <span class="card-meta-label">Tanggal</span>
+                <span class="card-meta-val">{{ $s->tanggal_indo }}</span>
+              </div>
+              <div class="card-meta-row">
+                <span class="card-meta-label">Waktu</span>
+                <span class="card-meta-val mono">{{ $s->waktu }}</span>
+              </div>
+              <div class="card-meta-row">
+                <span class="card-meta-label">Durasi &amp; KKM</span>
+                <span class="card-meta-val tabular-nums">{{ $t->durasi }} Menit &bull; KKM {{ $t->kkm ?? 70 }}</span>
+              </div>
+            </div>
           </div>
-          <div class="foot" style="flex-wrap:wrap;justify-content:flex-start;gap:6px">
-            <a href="{{ route('dosen.soal', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue">Kelola Soal</a>
-            <a href="{{ route('dosen.live-monitoring', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-green" style="color:#111">Live Monitoring</a>
-            <a href="{{ route('dosen.nilai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-yellow">Detail Nilai/Esai</a>
-            <a href="{{ route('dosen.edit', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray">Edit</a>
+
+          <div class="foot" style="justify-content:flex-start">
+            <a href="{{ route('dosen.soal', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue btn-sm">Kelola Soal</a>
+            <a href="{{ route('dosen.live-monitoring', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-green btn-sm">Live Monitoring</a>
+            <a href="{{ route('dosen.nilai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-yellow btn-sm">Detail Nilai/Esai</a>
+            <a href="{{ route('dosen.edit', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-gray btn-sm">Edit</a>
             <form method="POST" action="{{ route('dosen.kelas.detach-test', [$classroom, $s]) }}" onsubmit="return confirm('Lepas tes ini dari kelas {{ $classroom->nama_kelas }}? Soal dan data tes tetap tersimpan di Bank Tes.')">
               @csrf
               @method('DELETE')
-              <button class="btn btn-red">Lepas dari Kelas</button>
+              <button type="submit" class="btn btn-red btn-sm">Lepas dari Kelas</button>
             </form>
           </div>
-        </div>
+        </article>
         @endif
       @empty
-        <p style="color:#666">Belum ada tes yang dijadwalkan di kelas ini.</p>
+        <div class="empty-state">
+          <div class="empty-state-icon" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          </div>
+          <p class="empty-state-title">Belum ada tes terjadwal</p>
+          <p class="empty-state-desc">Belum ada tes yang dijadwalkan di kelas ini. Buat tes baru atau pilih dari Bank Tes di atas.</p>
+        </div>
       @endforelse
     </div>
 
   @elseif($tab === 'mahasiswa')
-    <div class="panel" style="margin-bottom:20px;padding:18px 22px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">
+    <div class="panel code-banner">
+      <div class="code-banner-inner">
         <div>
-          <div style="font-size:13px;color:#555;margin-bottom:4px">Kode Kelas</div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <span id="kode-kelas-text" style="font-size:24px;font-weight:700;letter-spacing:3px;color:#1d2b6b">{{ $classroom->kode_kelas }}</span>
-            <button type="button" id="copy-kode-btn" class="btn btn-blue" onclick="copyKodeKelas()">Salin Kode</button>
+          <div class="code-banner-label">Kode Kelas</div>
+          <div class="code-banner-row">
+            <span id="kode-kelas-text" class="code-display mono" translate="no">{{ $classroom->kode_kelas }}</span>
+            <button type="button" id="copy-kode-btn" class="btn btn-blue btn-sm" onclick="copyKodeKelas()">Salin Kode</button>
+            <span id="copy-kode-status" class="sr-only" aria-live="polite"></span>
             <span class="badge {{ $classroom->is_open ? 'badge-green' : 'badge-red' }}">
               {{ $classroom->is_open ? 'Pendaftaran Dibuka' : 'Pendaftaran Ditutup' }}
             </span>
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div class="ws-actions">
           <form method="POST" action="{{ route('dosen.kelas.regenerate', $classroom) }}" onsubmit="return confirm('Buat kode kelas baru? Kode lama tidak akan berlaku.')">
             @csrf
-            <button class="btn btn-yellow">Regenerate Kode</button>
+            <button type="submit" class="btn btn-yellow btn-sm">Regenerate Kode</button>
           </form>
           <form method="POST" action="{{ route('dosen.kelas.toggle-open', $classroom) }}">
             @csrf
-            <button class="btn {{ $classroom->is_open ? 'btn-red' : 'btn-green' }}">
+            <button type="submit" class="btn btn-sm {{ $classroom->is_open ? 'btn-red' : 'btn-green' }}">
               {{ $classroom->is_open ? 'Tutup Pendaftaran' : 'Buka Pendaftaran' }}
             </button>
           </form>
@@ -170,13 +195,17 @@
     </div>
 
     <div class="panel">
-      <div class="row">
-        <h3 style="margin:0">Daftar Mahasiswa ({{ $classroom->mahasiswas->count() }})</h3>
-      </div><hr>
+      <div class="section-header" style="margin-bottom:0">
+        <h2>Daftar Mahasiswa ({{ $classroom->mahasiswas->count() }})</h2>
+      </div>
+      <hr>
       @if($classroom->mahasiswas->isEmpty())
-        <p style="margin:0;color:#666">Belum ada mahasiswa yang bergabung di kelas ini.</p>
+        <div class="empty-state" style="border-style:solid">
+          <p class="empty-state-title">Belum ada peserta</p>
+          <p class="empty-state-desc">Belum ada mahasiswa yang bergabung di kelas ini. Bagikan kode kelas di atas kepada mahasiswa.</p>
+        </div>
       @else
-        <div style="overflow-x:auto">
+        <div class="table-wrap">
           <table>
             <thead>
               <tr>
@@ -190,15 +219,15 @@
             <tbody>
               @foreach($classroom->mahasiswas as $idx => $mhs)
               <tr>
-                <td>{{ $idx + 1 }}</td>
-                <td>{{ $mhs->name }}</td>
-                <td>{{ $mhs->nomor_induk ?: '-' }}</td>
+                <td class="tabular-nums">{{ $idx + 1 }}</td>
+                <td><b>{{ $mhs->name }}</b></td>
+                <td class="mono">{{ $mhs->nomor_induk ?: '-' }}</td>
                 <td>{{ $mhs->prodi_kelas }}</td>
                 <td>
-                  <form method="POST" action="{{ route('dosen.kelas.remove-mahasiswa', [$classroom, $mhs]) }}" onsubmit="return confirm('Keluarkan {{ $mhs->name }} dari kelas ini?')">
+                  <form method="POST" action="{{ route('dosen.kelas.remove-mahasiswa', [$classroom, $mhs]) }}" onsubmit="return confirm('Keluarkan {{ $mhs->name }} dari kelas ini?')" style="margin:0">
                     @csrf
                     @method('DELETE')
-                    <button class="btn btn-red">Keluarkan</button>
+                    <button type="submit" class="btn btn-red btn-sm">Keluarkan</button>
                   </form>
                 </td>
               </tr>
@@ -213,10 +242,15 @@
     function copyKodeKelas() {
       var kode = document.getElementById('kode-kelas-text').textContent.trim();
       var btn = document.getElementById('copy-kode-btn');
+      var status = document.getElementById('copy-kode-status');
       function markCopied() {
         var original = btn.textContent;
         btn.textContent = 'Tersalin!';
-        setTimeout(function () { btn.textContent = original; }, 1500);
+        if (status) status.textContent = 'Kode kelas berhasil disalin.';
+        setTimeout(function () {
+          btn.textContent = original;
+          if (status) status.textContent = '';
+        }, 1500);
       }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(kode).then(markCopied).catch(function () {
@@ -238,12 +272,13 @@
     </script>
 
   @elseif($tab === 'nilai')
-    <div class="panel" style="padding:18px 20px">
-      <div class="row" style="gap:12px;flex-wrap:wrap;margin-bottom:14px">
-        <h3 style="margin:0">Gradebook Matriks Kelas</h3>
-        <form method="GET" action="{{ route('dosen.kelas.show', $classroom) }}" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <div class="panel">
+      <div class="gradebook-toolbar">
+        <h2>Gradebook Matriks Kelas</h2>
+        <form method="GET" action="{{ route('dosen.kelas.show', $classroom) }}" class="gradebook-search-form">
           <input type="hidden" name="tab" value="nilai">
-          <input id="gradebook-search" type="text" name="q" value="{{ $searchQuery }}" placeholder="Cari nama atau NIM..." style="width:240px">
+          <label for="gradebook-search" class="sr-only">Cari nama atau NIM</label>
+          <input id="gradebook-search" type="text" name="q" value="{{ $searchQuery }}" class="gradebook-search-input" autocomplete="off" placeholder="Cari nama atau NIM…">
           <button type="submit" class="btn btn-blue">Cari</button>
           @if($searchQuery !== '')
             <a href="{{ route('dosen.kelas.show', [$classroom, 'tab' => 'nilai']) }}" class="btn btn-gray">Reset</a>
@@ -252,27 +287,33 @@
       </div>
 
       @if($schedules->isEmpty())
-        <p style="margin:0;color:#666">Belum ada tes yang dijadwalkan di kelas ini.</p>
+        <div class="empty-state" style="border-style:solid">
+          <p class="empty-state-title">Belum ada tes terjadwal</p>
+          <p class="empty-state-desc">Belum ada tes yang dijadwalkan di kelas ini.</p>
+        </div>
       @elseif($gradebookRows->isEmpty())
-        <p style="margin:0;color:#666">
-          {{ $searchQuery !== '' ? 'Tidak ada mahasiswa yang cocok dengan pencarian.' : 'Belum ada mahasiswa di kelas ini.' }}
-        </p>
+        <div class="empty-state" style="border-style:solid">
+          <p class="empty-state-title">{{ $searchQuery !== '' ? 'Mahasiswa tidak ditemukan' : 'Belum ada mahasiswa' }}</p>
+          <p class="empty-state-desc">
+            {{ $searchQuery !== '' ? 'Tidak ada mahasiswa yang cocok dengan pencarian.' : 'Belum ada mahasiswa di kelas ini.' }}
+          </p>
+        </div>
       @else
-        <div style="overflow-x:auto">
+        <div class="table-wrap">
           <table class="grade-table" id="gradebook-table">
             <thead>
               <tr>
                 <th class="sticky-col">Nama &amp; NIM Mahasiswa</th>
                 @foreach($schedules as $s)
-                  <th>
+                  <th class="score-col">
                     <div>{{ $s->test?->judul ?? 'Tes' }}</div>
-                    <small style="font-weight:400;color:#555">
+                    <small class="th-meta">
                       {{ $s->test?->tipe_ujian_label }} &bull; KKM {{ $s->test?->kkm ?? 70 }}
                     </small>
                   </th>
                 @endforeach
-                <th>Total Nilai</th>
-                <th>Rata-rata</th>
+                <th class="score-col">Total Nilai</th>
+                <th class="score-col">Rata-rata</th>
               </tr>
             </thead>
             <tbody>
@@ -281,19 +322,19 @@
                 <tr class="gradebook-row" data-search="{{ mb_strtolower(($student->name ?? '').' '.($student->nomor_induk ?? '')) }}">
                   <td class="sticky-col">
                     <b>{{ $student->name }}</b><br>
-                    <small style="color:#666">{{ $student->nomor_induk ?: '-' }}</small>
+                    <small class="mono muted">{{ $student->nomor_induk ?: '-' }}</small>
                   </td>
                   @foreach($schedules as $s)
                     @php
                       $cell = $row['cells'][$s->test_id] ?? ['status' => 'belum', 'nilai' => null, 'is_passed' => false, 'attempt_count' => 0];
                     @endphp
-                    <td>
+                    <td class="score-col">
                       @if($cell['status'] === 'dinilai')
-                        <span class="badge {{ $cell['is_passed'] ? 'badge-green' : 'badge-red' }}" style="font-size:13px">
+                        <span class="badge mono {{ $cell['is_passed'] ? 'badge-green' : 'badge-red' }}" style="font-size:13px">
                           {{ \App\Models\Test::formatScore($cell['nilai']) }}
                         </span>
                         @if(($cell['attempt_count'] ?? 1) > 1)
-                          <small style="color:#666;display:block;font-size:11px">({{ $cell['attempt_count'] }}x)</small>
+                          <small class="attempt-note tabular-nums">({{ $cell['attempt_count'] }}x)</small>
                         @endif
                       @elseif($cell['status'] === 'menunggu')
                         <a href="{{ route('dosen.nilai', [$s->test, 'classroom_id' => $classroom->id]) }}" class="badge badge-yellow" title="Klik untuk memberi nilai">
@@ -302,12 +343,12 @@
                       @elseif($cell['status'] === 'mengerjakan')
                         <span class="badge badge-blue">Sedang Mengerjakan</span>
                       @else
-                        <span style="color:#999">&mdash;</span>
+                        <span class="muted">&mdash;</span>
                       @endif
                     </td>
                   @endforeach
-                  <td><b>{{ \App\Models\Test::formatScore($row['total_nilai']) }}</b></td>
-                  <td><b>{{ \App\Models\Test::formatScore($row['rata_rata']) }}</b></td>
+                  <td class="score-col mono"><b>{{ \App\Models\Test::formatScore($row['total_nilai']) }}</b></td>
+                  <td class="score-col mono"><b>{{ \App\Models\Test::formatScore($row['rata_rata']) }}</b></td>
                 </tr>
               @endforeach
             </tbody>
