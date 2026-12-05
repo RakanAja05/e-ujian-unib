@@ -526,4 +526,117 @@ class EssayGradingAndMonitoringTest extends TestCase
                 ],
             ]);
     }
+
+    public function test_nilai_view_renders_essay_master_detail_per_question_and_pg_compact_table(): void
+    {
+        $mhsSelesai = User::create([
+            'name' => 'Mahasiswa Selesai',
+            'email' => 'mhs_master_1@unib.ac.id',
+            'password' => bcrypt('password'),
+            'role' => 'mahasiswa',
+            'nomor_induk' => 'G1A022301',
+        ]);
+        $mhsAktif = User::create([
+            'name' => 'Mahasiswa Aktif',
+            'email' => 'mhs_master_2@unib.ac.id',
+            'password' => bcrypt('password'),
+            'role' => 'mahasiswa',
+            'nomor_induk' => 'G1A022302',
+        ]);
+
+        $essayTest = Test::create([
+            'dosen_id' => $this->dosen->id,
+            'judul' => 'UTS Esai Arsitektur',
+            'tipe_ujian' => 'essai',
+            'tanggal' => now()->toDateString(),
+            'jam_mulai' => '00:00',
+            'jam_selesai' => '23:59',
+            'durasi' => 90,
+            'sifat' => 'fleksibel',
+            'kkm' => 75,
+        ]);
+
+        $q1 = Question::create([
+            'test_id' => $essayTest->id,
+            'tipe' => 'essai',
+            'pertanyaan' => 'Jelaskan konsep pipeline CPU!',
+        ]);
+        $q2 = Question::create([
+            'test_id' => $essayTest->id,
+            'tipe' => 'essai',
+            'pertanyaan' => 'Bandingkan RISC dan CISC!',
+        ]);
+
+        $attSelesai = Attempt::create([
+            'test_id' => $essayTest->id,
+            'user_id' => $mhsSelesai->id,
+            'started_at' => now()->subMinutes(50),
+            'finished_at' => now()->subMinutes(10),
+            'nilai' => null,
+            'question_ids' => [$q1->id, $q2->id],
+        ]);
+        Attempt::create([
+            'test_id' => $essayTest->id,
+            'user_id' => $mhsAktif->id,
+            'started_at' => now()->subMinutes(15),
+            'finished_at' => null,
+            'nilai' => null,
+            'question_ids' => [$q1->id, $q2->id],
+        ]);
+
+        Answer::create([
+            'attempt_id' => $attSelesai->id,
+            'question_id' => $q1->id,
+            'jawaban_essai' => "Tahap fetch decode execute\n<b>bold</b>",
+        ]);
+
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        $essayRes = $this->actingAs($this->dosen)->get(route('dosen.nilai', $essayTest));
+        $queryCount = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertLessThan(15, $queryCount);
+        $essayRes->assertOk()
+            ->assertSee('Lihat Jawaban Esai')
+            ->assertSee('Per Mahasiswa')
+            ->assertSee('Per Soal')
+            ->assertSee('Soal #1')
+            ->assertSee('Soal #2')
+            ->assertSee('1/2')
+            ->assertSee('Belum dijawab')
+            ->assertSee('Simpan Nilai')
+            ->assertSee('Sedang Mengerjakan')
+            ->assertSee('Tahap fetch decode execute<br />', false)
+            ->assertSee('&lt;b&gt;bold&lt;/b&gt;', false)
+            ->assertDontSee('innerHTML', false)
+            ->assertDontSee('outerHTML', false);
+
+        $pgTest = Test::create([
+            'dosen_id' => $this->dosen->id,
+            'judul' => 'Kuis PG Murni',
+            'tipe_ujian' => 'pilihan_ganda',
+            'tanggal' => now()->toDateString(),
+            'jam_mulai' => '00:00',
+            'jam_selesai' => '23:59',
+            'durasi' => 45,
+            'sifat' => 'fleksibel',
+            'kkm' => 70,
+        ]);
+
+        Attempt::create([
+            'test_id' => $pgTest->id,
+            'user_id' => $mhsSelesai->id,
+            'started_at' => now()->subMinutes(30),
+            'finished_at' => now()->subMinutes(5),
+            'nilai' => 85,
+        ]);
+
+        $this->actingAs($this->dosen)->get(route('dosen.nilai', $pgTest))
+            ->assertOk()
+            ->assertSee('Mahasiswa Selesai')
+            ->assertSee('85')
+            ->assertDontSee('Per Soal')
+            ->assertDontSee('Per Mahasiswa');
+    }
 }

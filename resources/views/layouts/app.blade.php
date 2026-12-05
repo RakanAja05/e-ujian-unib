@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="{{ asset('css/app.css') }}?v={{ file_exists(public_path('css/app.css')) ? filemtime(public_path('css/app.css')) : 1 }}">
 </head>
-<body>
+<body class="@auth has-topbar @endauth">
 <a href="#main-content" class="skip-link">Lewati ke konten utama</a>
 @auth
 @php
@@ -56,7 +56,7 @@
   </div>
 </header>
 @endauth
-<main id="main-content">
+<main id="main-content" class="app-main" tabindex="-1">
 @yield('content')
 </main>
 </body>
