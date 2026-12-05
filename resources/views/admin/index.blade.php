@@ -10,6 +10,9 @@
   <div class="grid">
     @forelse($tests as $t)
     <div class="card"><div class="body"><b>{{ $t->judul }}</b>
+      @if($t->schedules->isNotEmpty())
+        Kelas : {{ $t->schedules->map(fn($s) => $s->classroom ? $s->classroom->nama_matkul.' ('.$s->classroom->nama_kelas.')' : '-')->implode(', ') }}<br>
+      @endif
       Mulai : {{ $t->tanggal_indo }}<br>Waktu : {{ $t->waktu }}<br>Durasi : {{ $t->durasi }} Menit<br>Sifat : {{ ucfirst($t->sifat) }}</div>
       <div class="foot" style="justify-content:flex-end"><a href="{{ route('admin.detail',$t) }}" class="btn btn-blue">Detail</a></div></div>
     @empty <p>Belum ada tes.</p> @endforelse

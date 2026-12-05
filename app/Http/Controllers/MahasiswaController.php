@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use App\Models\Answer;
@@ -6,6 +7,7 @@ use App\Models\Attempt;
 use App\Models\Test;
 use App\Models\User;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -13,40 +15,54 @@ class MahasiswaController extends Controller
 {
     public function index()
     {
-        $tests = Test::with('schedules')->orderByDesc('tanggal')->get()
-            ->filter(fn ($t) => $t->isAccessibleBy(auth()->user()))
+        $user = auth()->user();
+        $user->load('enrolledClassrooms:id');
+
+        $tests = Test::with('schedules.classroom')->orderByDesc('tanggal')->get()
+            ->filter(fn ($t) => $t->isAccessibleBy($user))
             ->values();
 
-        $attempts = Attempt::where('user_id', auth()->id())
+        $attempts = Attempt::where('user_id', $user->id)
             ->orderBy('id')
             ->get()
             ->groupBy('test_id');
 
         $latestAttempts = $attempts->map(fn ($list) => $list->last());
 
-        $aktif = $tests->filter(function ($t) use ($latestAttempts) {
-            if ($t->selesai()) return false;
+        $aktif = $tests->filter(function ($t) use ($latestAttempts, $user) {
+            if ($t->selesai($user)) {
+                return false;
+            }
             $att = $latestAttempts->get($t->id);
-            if (!$att || !$att->finished_at) return true;
+            if (! $att || ! $att->finished_at) {
+                return true;
+            }
+
             return $att->canRemedial();
         });
 
         $riwayat = $tests->reject(fn ($t) => $aktif->contains('id', $t->id));
+        $schedulesByTest = $tests->mapWithKeys(fn ($t) => [$t->id => $t->scheduleFor($user)]);
 
         return view('mahasiswa.index', [
             'aktif' => $aktif,
             'riwayat' => $riwayat,
             'attempts' => $latestAttempts,
+            'schedulesByTest' => $schedulesByTest,
         ]);
     }
 
     public function mulai(Test $test)
     {
-        if (!$test->isAccessibleBy(auth()->user())) {
-            return redirect()->route('dashboard')->with('err', 'Ujian ini tidak diperuntukkan bagi program studi atau kelas Anda.');
+        $test->loadMissing('schedules');
+        $user = auth()->user();
+        $user->loadMissing('enrolledClassrooms:id');
+
+        if (! $test->isAccessibleBy($user)) {
+            return redirect()->route('dashboard')->with('err', 'Ujian ini tidak diperuntukkan bagi kelas Anda.');
         }
 
-        $userId = auth()->id();
+        $userId = $user->id;
 
         $result = DB::transaction(function () use ($test, $userId) {
             // Lock baris user untuk serialisasi per mahasiswa (mencegah double attempt simultan)
@@ -72,9 +88,9 @@ class MahasiswaController extends Controller
                 $canRemedial = ($test->tipe_ujian === 'pilihan_ganda' || empty($test->tipe_ujian))
                     && $attempt->nilai !== null
                     && (float) $attempt->nilai < (float) $kkm
-                    && $test->berlangsung();
+                    && $test->berlangsung(auth()->user());
 
-                if (!$canRemedial) {
+                if (! $canRemedial) {
                     return redirect()->route('mhs.hasil', $test);
                 }
 
@@ -83,8 +99,8 @@ class MahasiswaController extends Controller
             }
 
             // Jika belum ada attempt atau sedang memulai remedial baru
-            if (!$attempt) {
-                if (!$test->berlangsung()) {
+            if (! $attempt) {
+                if (! $test->berlangsung(auth()->user())) {
                     return back()->with('err', 'Tes belum dibuka atau sudah berakhir.');
                 }
 
@@ -124,14 +140,14 @@ class MahasiswaController extends Controller
             return $attempt;
         });
 
-        if ($result instanceof \Illuminate\Http\RedirectResponse) {
+        if ($result instanceof RedirectResponse) {
             return $result;
         }
 
         $attempt = $result;
         $deadline = $this->deadline($attempt, $test);
 
-        if (!empty($attempt->question_ids) && is_array($attempt->question_ids)) {
+        if (! empty($attempt->question_ids) && is_array($attempt->question_ids)) {
             $questions = $test->questions()
                 ->whereIn('id', $attempt->question_ids)
                 ->get()
@@ -151,10 +167,13 @@ class MahasiswaController extends Controller
 
     public function autosave(Request $r, Test $test)
     {
-        if (!$test->isAccessibleBy(auth()->user())) {
+        $test->loadMissing('schedules');
+        auth()->user()->loadMissing('enrolledClassrooms:id');
+
+        if (! $test->isAccessibleBy(auth()->user())) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Ujian ini tidak diperuntukkan bagi program studi atau kelas Anda.',
+                'message' => 'Ujian ini tidak diperuntukkan bagi kelas Anda.',
             ], 403);
         }
 
@@ -163,7 +182,7 @@ class MahasiswaController extends Controller
             ->latest('id')
             ->first();
 
-        if (!$attempt) {
+        if (! $attempt) {
             return response()->json([
                 'status' => 'error',
                 'message' => 'Sesi ujian tidak ditemukan. Silakan mulai ujian terlebih dahulu.',
@@ -202,7 +221,7 @@ class MahasiswaController extends Controller
             $isBenar = (strtolower($pilihan) === strtolower($question->jawaban_benar));
             $attributes['jawaban'] = $pilihan;
             $attributes['benar'] = $isBenar;
-        } elseif (!$isPilgan && array_key_exists('jawaban_essai', $validated)) {
+        } elseif (! $isPilgan && array_key_exists('jawaban_essai', $validated)) {
             $attributes['jawaban_essai'] = $validated['jawaban_essai'] ?? '';
             $attributes['benar'] = false;
         } else {
@@ -233,8 +252,11 @@ class MahasiswaController extends Controller
 
     public function remedial(Request $r, Test $test)
     {
-        if (!$test->isAccessibleBy(auth()->user())) {
-            return redirect()->route('dashboard')->with('err', 'Ujian ini tidak diperuntukkan bagi program studi atau kelas Anda.');
+        $test->loadMissing('schedules');
+        auth()->user()->loadMissing('enrolledClassrooms:id');
+
+        if (! $test->isAccessibleBy(auth()->user())) {
+            return redirect()->route('dashboard')->with('err', 'Ujian ini tidak diperuntukkan bagi kelas Anda.');
         }
 
         return redirect()->route('mhs.mulai', $test);
@@ -242,8 +264,11 @@ class MahasiswaController extends Controller
 
     public function kirim(Request $r, Test $test)
     {
-        if (!$test->isAccessibleBy(auth()->user())) {
-            abort(403, 'Ujian ini tidak diperuntukkan bagi program studi atau kelas Anda.');
+        $test->loadMissing('schedules');
+        auth()->user()->loadMissing('enrolledClassrooms:id');
+
+        if (! $test->isAccessibleBy(auth()->user())) {
+            abort(403, 'Ujian ini tidak diperuntukkan bagi kelas Anda.');
         }
 
         $attempt = Attempt::where('test_id', $test->id)
@@ -263,6 +288,7 @@ class MahasiswaController extends Controller
         if (now()->gt($deadlineWithGrace)) {
             // Lewat batas toleransi (grace period): abaikan payload baru, finalize dari DB
             $this->finalizeAttempt($attempt, $test, $deadline);
+
             return redirect()->route('mhs.hasil', $test)->with('err', 'Waktu ujian telah habis.');
         }
 
@@ -275,7 +301,7 @@ class MahasiswaController extends Controller
         $jawab = $validated['jawaban'] ?? [];
         $jawabanEssai = $validated['jawaban_essai'] ?? [];
 
-        if (!empty($attempt->question_ids) && is_array($attempt->question_ids)) {
+        if (! empty($attempt->question_ids) && is_array($attempt->question_ids)) {
             // Tugas 3: Ambil hanya soal yang MASIH ADA di database
             $questions = $test->questions()
                 ->whereIn('id', $attempt->question_ids)
@@ -344,6 +370,7 @@ class MahasiswaController extends Controller
     public function hasil(Test $test)
     {
         $test->loadMissing('schedules');
+        auth()->user()->loadMissing('enrolledClassrooms:id');
 
         $attempt = Attempt::with('answers.question')
             ->where('test_id', $test->id)
@@ -374,7 +401,7 @@ class MahasiswaController extends Controller
         if ($test->tipe_ujian === 'essai') {
             $nilai = null;
         } else {
-            if (!empty($attempt->question_ids) && is_array($attempt->question_ids)) {
+            if (! empty($attempt->question_ids) && is_array($attempt->question_ids)) {
                 $questions = $test->questions()->whereIn('id', $attempt->question_ids)->get();
             } else {
                 $questions = $test->questions;
@@ -414,6 +441,7 @@ class MahasiswaController extends Controller
         if ($test->sifat === 'ketat' && $selesaiAt->lt($deadline)) {
             $deadline = $selesaiAt;
         }
+
         return $deadline;
     }
 }

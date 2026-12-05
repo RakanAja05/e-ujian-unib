@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Attempt;
+use App\Models\Classroom;
 use App\Models\Question;
 use App\Models\Test;
 use App\Models\TestSchedule;
@@ -10,7 +11,6 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Session;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -22,6 +22,7 @@ class SecurityAndAuthHardeningTest extends TestCase
     use RefreshDatabase;
 
     private User $dosen;
+
     private User $mahasiswa;
 
     protected function setUp(): void
@@ -133,12 +134,29 @@ class SecurityAndAuthHardeningTest extends TestCase
         $test = $this->makeTest();
         $q = $this->makeQuestion($test);
 
+        $kelasA = Classroom::create([
+            'dosen_id' => $this->dosen->id,
+            'nama_matkul' => 'Pemrograman',
+            'nama_kelas' => 'A',
+            'prodi' => 'Informatika',
+            'kode_kelas' => 'KLSSEC2',
+            'is_open' => true,
+        ]);
+        $kelasB = Classroom::create([
+            'dosen_id' => $this->dosen->id,
+            'nama_matkul' => 'Pemrograman',
+            'nama_kelas' => 'B',
+            'prodi' => 'Informatika',
+            'kode_kelas' => 'KLSSEC3',
+            'is_open' => true,
+        ]);
+
         TestSchedule::create([
-            'test_id' => $test->id, 'prodi' => 'Informatika', 'kelas' => 'A',
+            'test_id' => $test->id, 'classroom_id' => $kelasA->id,
             'tanggal' => now()->toDateString(), 'jam_mulai' => '08:00', 'jam_selesai' => '10:00',
         ]);
         TestSchedule::create([
-            'test_id' => $test->id, 'prodi' => 'Informatika', 'kelas' => 'B',
+            'test_id' => $test->id, 'classroom_id' => $kelasB->id,
             'tanggal' => now()->toDateString(), 'jam_mulai' => '11:00', 'jam_selesai' => '14:00',
         ]);
 
@@ -146,6 +164,9 @@ class SecurityAndAuthHardeningTest extends TestCase
             'name' => 'Mhs B', 'email' => 'mhs_b@unib.ac.id', 'password' => bcrypt('password'),
             'role' => 'mahasiswa', 'nomor_induk' => '240509501', 'prodi' => 'Informatika', 'kelas' => 'B',
         ]);
+
+        $kelasA->mahasiswas()->attach($this->mahasiswa->id);
+        $kelasB->mahasiswas()->attach($mhsB->id);
 
         // Kelas A: jadwal sudah lewat, attempt selesai
         Attempt::create([

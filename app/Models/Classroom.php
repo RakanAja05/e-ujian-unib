@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Classroom extends Model
 {
@@ -33,6 +34,11 @@ class Classroom extends Model
     public function mahasiswas(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'classroom_user')->withTimestamps();
+    }
+
+    public function testSchedules(): HasMany
+    {
+        return $this->hasMany(TestSchedule::class);
     }
 
     public static function generateKodeKelas(): string

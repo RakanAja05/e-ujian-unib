@@ -1,17 +1,21 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use App\Models\Attempt;
 use App\Models\Question;
 use App\Models\Test;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class DosenController extends Controller
 {
     private function own(Test $test): Test
     {
         abort_unless($test->dosen_id === auth()->id(), 403);
+
         return $test;
     }
 
@@ -30,19 +34,32 @@ class DosenController extends Controller
             'jumlah_soal_tampil' => 'nullable|integer|min:1|max:1000',
             'kkm' => 'nullable|integer|min:0|max:100',
             'schedules' => 'nullable|array',
-            'schedules.*.prodi' => 'nullable|string|max:255',
-            'schedules.*.kelas' => 'required_with:schedules|string|max:10',
+            'schedules.*.classroom_id' => [
+                'required_with:schedules',
+                'integer',
+                'distinct',
+                Rule::exists('classrooms', 'id')->where('dosen_id', auth()->id()),
+            ],
             'schedules.*.tanggal' => 'required_with:schedules|date',
             'schedules.*.jam_mulai' => 'required_with:schedules|date_format:H:i',
             'schedules.*.jam_selesai' => 'required_with:schedules|date_format:H:i|after:schedules.*.jam_mulai',
         ];
     }
 
+    private function ruleMessages(): array
+    {
+        return [
+            'schedules.*.classroom_id.exists' => 'Kelas yang dipilih tidak valid atau bukan milik Anda.',
+            'schedules.*.classroom_id.distinct' => 'Setiap kelas hanya boleh memiliki satu jadwal pada tes yang sama.',
+        ];
+    }
+
     public function index()
     {
-        $tests = auth()->user()->tests()->orderByDesc('tanggal')->get();
+        $tests = auth()->user()->tests()->with('schedules.classroom')->orderByDesc('tanggal')->get();
+
         return view('dosen.index', [
-            'aktif' => $tests->filter(fn ($t) => !$t->selesai()),
+            'aktif' => $tests->filter(fn ($t) => ! $t->selesai()),
             'riwayat' => $tests->filter(fn ($t) => $t->selesai()),
         ]);
     }
@@ -57,12 +74,13 @@ class DosenController extends Controller
                 'jumlah_soal_tampil' => 30,
                 'kkm' => 70,
             ]),
+            'classrooms' => auth()->user()->classrooms()->orderBy('nama_matkul')->orderBy('nama_kelas')->get(),
         ]);
     }
 
     public function store(Request $r)
     {
-        $data = $r->validate($this->rules());
+        $data = $r->validate($this->rules(), $this->ruleMessages());
         $schedules = $data['schedules'] ?? null;
         unset($data['schedules']);
 
@@ -71,24 +89,35 @@ class DosenController extends Controller
         $data['kkm'] = $data['kkm'] ?? 70;
 
         // Jika schedules diberikan, isi kolom tanggal/jam utama dari jadwal pertama sebagai fallback
-        if (!empty($schedules)) {
+        if (! empty($schedules)) {
             $first = $schedules[0];
             $data['tanggal'] = $data['tanggal'] ?? $first['tanggal'];
             $data['jam_mulai'] = $data['jam_mulai'] ?? $first['jam_mulai'];
             $data['jam_selesai'] = $data['jam_selesai'] ?? $first['jam_selesai'];
         }
 
-        $test = auth()->user()->tests()->create($data);
-        $this->syncSchedules($test, $schedules);
+        $test = DB::transaction(function () use ($data, $schedules) {
+            $test = auth()->user()->tests()->create($data);
+            $this->syncSchedules($test, $schedules);
+
+            return $test;
+        });
 
         return redirect()->route('dosen.soal', $test)->with('ok', 'Tes dibuat. Silakan tambahkan soal.');
     }
 
-    public function edit(Test $test) { return view('dosen.form', ['test' => $this->own($test)->load('schedules')]); }
+    public function edit(Test $test)
+    {
+        return view('dosen.form', [
+            'test' => $this->own($test)->load('schedules.classroom'),
+            'classrooms' => auth()->user()->classrooms()->orderBy('nama_matkul')->orderBy('nama_kelas')->get(),
+        ]);
+    }
 
     public function update(Request $r, Test $test)
     {
-        $data = $r->validate($this->rules());
+        $test = $this->own($test);
+        $data = $r->validate($this->rules(), $this->ruleMessages());
         $schedules = $data['schedules'] ?? null;
         unset($data['schedules']);
 
@@ -97,15 +126,19 @@ class DosenController extends Controller
         }
 
         // Jika schedules diberikan, isi kolom tanggal/jam utama dari jadwal pertama sebagai fallback
-        if (!empty($schedules)) {
+        if (! empty($schedules)) {
             $first = $schedules[0];
             $data['tanggal'] = $data['tanggal'] ?? $first['tanggal'];
             $data['jam_mulai'] = $data['jam_mulai'] ?? $first['jam_mulai'];
             $data['jam_selesai'] = $data['jam_selesai'] ?? $first['jam_selesai'];
         }
 
-        $this->own($test)->update($data);
-        $this->syncSchedules($test, $schedules);
+        $syncTarget = $r->boolean('schedules_submitted') ? ($schedules ?? []) : $schedules;
+
+        DB::transaction(function () use ($test, $data, $syncTarget) {
+            $test->update($data);
+            $this->syncSchedules($test, $syncTarget);
+        });
 
         return redirect()->route('dosen.index')->with('ok', 'Tes diperbarui.');
     }
@@ -113,6 +146,7 @@ class DosenController extends Controller
     public function destroy(Test $test)
     {
         $this->own($test)->delete();
+
         return back()->with('ok', 'Tes dihapus.');
     }
 
@@ -143,7 +177,7 @@ class DosenController extends Controller
             $data['media_url'] = $data['media_url'] ?? null;
         }
 
-unset($data['media_file']);
+        unset($data['media_file']);
 
         if ($data['tipe'] === 'pilihan_ganda') {
             $data = array_merge($data, $r->validate([
@@ -160,6 +194,7 @@ unset($data['media_file']);
             ]);
         }
         $test->questions()->create($data);
+
         return back()->with('ok', 'Soal ditambahkan.');
     }
 
@@ -170,20 +205,28 @@ unset($data['media_file']);
             Storage::disk('public')->delete(substr($question->media_url, strlen('/storage/')));
         }
         $question->delete();
+
         return back()->with('ok', 'Soal dihapus.');
     }
 
     public function nilai(Test $test)
     {
-        $test = $this->own($test);
+        $test = $this->own($test)->load('schedules.classroom');
         $attempts = $test->getPrimaryAttempts();
 
-        // Filter berdasarkan query ?prodi=...&kelas=...
+        // Filter berdasarkan query ?prodi=...&kelas=...&classroom_id=...
         if (request('prodi')) {
             $attempts = $attempts->filter(fn ($a) => strcasecmp($a->user->prodi ?? '', request('prodi')) === 0)->values();
         }
         if (request('kelas')) {
             $attempts = $attempts->filter(fn ($a) => strcasecmp($a->user->kelas ?? '', request('kelas')) === 0)->values();
+        }
+        if (request('classroom_id')) {
+            $classroomId = (int) request('classroom_id');
+            $attempts->load('user.enrolledClassrooms:id');
+            $attempts = $attempts->filter(
+                fn ($a) => $a->user->enrolledClassrooms->contains('id', $classroomId)
+            )->values();
         }
 
         return view('dosen.nilai', [
@@ -204,6 +247,7 @@ unset($data['media_file']);
                     'message' => 'Penilaian manual hanya diizinkan untuk ujian bertipe essai.',
                 ], 422);
             }
+
             return back()->with('err', 'Penilaian manual hanya diizinkan untuk ujian bertipe essai.');
         }
 
@@ -227,19 +271,20 @@ unset($data['media_file']);
 
     public function liveMonitoring(Request $request, Test $test)
     {
-        $test = $this->own($test);
+        $test = $this->own($test)->load('schedules.classroom');
 
         // Jika request dari browser biasa (HTML), sajikan view monitoring
-        if (!$request->wantsJson() && !$request->ajax()) {
+        if (! $request->wantsJson() && ! $request->ajax()) {
             return view('dosen.live-monitoring', compact('test'));
         }
 
         $allAttempts = $test->attempts()
             ->with([
-                'user:id,name,nomor_induk,avatar,prodi,kelas',
+                'user:id,name,role,nomor_induk,avatar,prodi,kelas',
+                'user.enrolledClassrooms:id',
                 'answers' => function ($q) {
                     $q->select('id', 'attempt_id', 'question_id', 'jawaban', 'jawaban_essai', 'updated_at')
-                      ->orderBy('question_id');
+                        ->orderBy('question_id');
                 },
                 'answers.question:id,pertanyaan,tipe',
             ])
@@ -258,7 +303,11 @@ unset($data['media_file']);
             if ($attempt->started_at && $attempt->finished_at === null) {
                 $deadline = $attempt->started_at->copy()->addMinutes($test->durasi);
                 if ($test->sifat === 'ketat') {
-                    $deadline = min($deadline, $test->selesai_at);
+                    $schedule = $test->scheduleFor($attempt->user);
+                    $selesaiAt = $schedule ? $schedule->selesai_at : $test->selesai_at;
+                    if ($selesaiAt->lt($deadline)) {
+                        $deadline = $selesaiAt;
+                    }
                 }
                 $isExpired = now()->gt($deadline);
             }
@@ -277,7 +326,7 @@ unset($data['media_file']);
                 ],
                 'started_at' => $attempt->started_at?->toIso8601String(),
                 'finished_at' => $attempt->finished_at?->toIso8601String(),
-                'is_finished' => !is_null($attempt->finished_at),
+                'is_finished' => ! is_null($attempt->finished_at),
                 'is_expired' => $isExpired,
                 'nilai' => $attempt->nilai !== null ? (float) $attempt->nilai : null,
                 'is_passed' => $attempt->isPassed(),
@@ -295,8 +344,8 @@ unset($data['media_file']);
                 })->values(),
             ];
         })
-        ->sortByDesc('updated_at')
-        ->values();
+            ->sortByDesc('updated_at')
+            ->values();
 
         // Filter berdasarkan query ?prodi=...&kelas=...
         if ($request->query('prodi')) {
@@ -332,8 +381,7 @@ unset($data['media_file']);
 
         foreach ($schedules as $s) {
             $test->schedules()->create([
-                'prodi' => $s['prodi'] ?? null,
-                'kelas' => $s['kelas'],
+                'classroom_id' => $s['classroom_id'],
                 'tanggal' => $s['tanggal'],
                 'jam_mulai' => $s['jam_mulai'],
                 'jam_selesai' => $s['jam_selesai'],

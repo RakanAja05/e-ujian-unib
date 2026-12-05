@@ -5,7 +5,12 @@
   <div class="row">
     <div>
       <h2>Live Monitoring: {{ $test->judul }}</h2>
-      <div style="font-size:14px;color:#555">Materi: <b>{{ $test->materi ?: '-' }}</b> &middot; Tipe: <b>{{ $test->tipe_ujian_label }}</b></div>
+      <div style="font-size:14px;color:#555">
+        Materi: <b>{{ $test->materi ?: '-' }}</b> &middot; Tipe: <b>{{ $test->tipe_ujian_label }}</b>
+        @if($test->schedules->isNotEmpty())
+          &middot; Kelas: <b>{{ $test->schedules->map(fn($s) => $s->classroom ? $s->classroom->nama_matkul.' ('.$s->classroom->nama_kelas.')' : '-')->implode(', ') }}</b>
+        @endif
+      </div>
     </div>
     <div style="display:flex;gap:10px">
       <button onclick="fetchData()" class="btn btn-blue" id="btn-refresh">Perbarui Data</button>

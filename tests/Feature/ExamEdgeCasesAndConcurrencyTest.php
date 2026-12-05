@@ -4,12 +4,14 @@ namespace Tests\Feature;
 
 use App\Models\Answer;
 use App\Models\Attempt;
+use App\Models\Classroom;
 use App\Models\Question;
 use App\Models\Test;
 use App\Models\TestSchedule;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class ExamEdgeCasesAndConcurrencyTest extends TestCase
@@ -17,6 +19,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
     use RefreshDatabase;
 
     private User $dosen;
+
     private User $mahasiswa;
 
     protected function setUp(): void
@@ -331,7 +334,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $this->assertEquals(1, $test->peserta_count);
 
         // 2. Verifikasi liveMonitoring Dosen: hanya 1 entri per mahasiswa dengan attempt_count = 2
-        $liveResponse = $this->actingAs($this->dosen)->getJson('/dosen/ujian/' . $test->id . '/live-monitoring');
+        $liveResponse = $this->actingAs($this->dosen)->getJson('/dosen/ujian/'.$test->id.'/live-monitoring');
         $liveResponse->assertOk()
             ->assertJsonCount(1, 'attempts')
             ->assertJsonPath('attempts.0.attempt_count', 2)
@@ -527,7 +530,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
             'question_ids' => [$q->id],
         ]);
 
-        $response = $this->actingAs($this->mahasiswa)->postJson('/mahasiswa/ujian/' . $test->id . '/autosave', [
+        $response = $this->actingAs($this->mahasiswa)->postJson('/mahasiswa/ujian/'.$test->id.'/autosave', [
             'question_id' => $q->id,
             'jawaban_essai' => 'Ketikan setelah waktu habis...',
         ]);
@@ -566,7 +569,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         ]);
 
         // Dosen mencoba mengubah nilai ujian pilihan ganda secara manual
-        $response = $this->actingAs($this->dosen)->postJson('/dosen/ujian/' . $test->id . '/nilai/' . $attempt->id, [
+        $response = $this->actingAs($this->dosen)->postJson('/dosen/ujian/'.$test->id.'/nilai/'.$attempt->id, [
             'nilai' => 95.0,
         ]);
 
@@ -617,14 +620,14 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $this->assertNotNull($attempt);
 
         // Mahasiswa autosave soal 1 dengan pilihan 'a' (benar)
-        $res1 = $this->actingAs($this->mahasiswa)->postJson('/mahasiswa/ujian/' . $test->id . '/autosave', [
+        $res1 = $this->actingAs($this->mahasiswa)->postJson('/mahasiswa/ujian/'.$test->id.'/autosave', [
             'question_id' => $q1->id,
             'pilihan' => 'a',
         ]);
         $res1->assertOk()->assertJson(['status' => 'saved']);
 
         // Mahasiswa autosave soal 2 dengan pilihan 'b' (benar)
-        $res2 = $this->actingAs($this->mahasiswa)->postJson('/mahasiswa/ujian/' . $test->id . '/autosave', [
+        $res2 = $this->actingAs($this->mahasiswa)->postJson('/mahasiswa/ujian/'.$test->id.'/autosave', [
             'question_id' => $q2->id,
             'pilihan' => 'b',
         ]);
@@ -686,7 +689,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         ]);
 
         // Sesi aktif di Device 1
-        \Illuminate\Support\Facades\DB::table('sessions')->insert([
+        DB::table('sessions')->insert([
             'id' => 'device-1-session-token',
             'user_id' => $this->mahasiswa->id,
             'ip_address' => '127.0.0.1',
@@ -725,7 +728,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         // Berhasil login dan sesi di Device 1 otomatis dibatalkan/dihapus
         $responseSuccess->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($this->mahasiswa);
-        $this->assertEquals(0, \Illuminate\Support\Facades\DB::table('sessions')->where('id', 'device-1-session-token')->count());
+        $this->assertEquals(0, DB::table('sessions')->where('id', 'device-1-session-token')->count());
     }
 
     public function test_dosen_can_render_html_live_monitoring_view(): void
@@ -746,7 +749,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
 
         $response->assertOk();
         $response->assertViewIs('dosen.live-monitoring');
-        $response->assertSee('Live Monitoring: ' . $test->judul);
+        $response->assertSee('Live Monitoring: '.$test->judul);
         $response->assertSee('Live Polling Aktif');
     }
 
@@ -789,7 +792,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         ]);
 
         // Verifikasi live monitoring mengembalikan data pilihan
-        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/' . $testPilgan->id . '/live-monitoring');
+        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/'.$testPilgan->id.'/live-monitoring');
         $response->assertOk()
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('attempts.0.answers.0.pilihan', 'a')
@@ -853,19 +856,37 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q1', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
         Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q2', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
 
+        $kelasInfA = Classroom::create([
+            'dosen_id' => $this->dosen->id,
+            'nama_matkul' => 'Basis Data',
+            'nama_kelas' => 'Informatika A',
+            'prodi' => 'Informatika',
+            'kode_kelas' => 'INFA23',
+            'is_open' => true,
+        ]);
+        $kelasSIA = Classroom::create([
+            'dosen_id' => $this->dosen->id,
+            'nama_matkul' => 'Basis Data',
+            'nama_kelas' => 'SI A',
+            'prodi' => 'Sistem Informasi',
+            'kode_kelas' => 'SIA234',
+            'is_open' => true,
+        ]);
+
+        $kelasInfA->mahasiswas()->attach($mhsInformatika->id);
+        $kelasSIA->mahasiswas()->attach($mhsSI->id);
+
         // Jadwal: Informatika A aktif hari ini, SI A aktif hari ini, Informatika B TIDAK ada jadwal
         TestSchedule::create([
             'test_id' => $test->id,
-            'prodi' => 'Informatika',
-            'kelas' => 'A',
+            'classroom_id' => $kelasInfA->id,
             'tanggal' => now()->toDateString(),
             'jam_mulai' => '00:00',
             'jam_selesai' => '23:59',
         ]);
         TestSchedule::create([
             'test_id' => $test->id,
-            'prodi' => 'Sistem Informasi',
-            'kelas' => 'A',
+            'classroom_id' => $kelasSIA->id,
             'tanggal' => now()->toDateString(),
             'jam_mulai' => '00:00',
             'jam_selesai' => '23:59',
@@ -875,15 +896,13 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $this->assertTrue($test->isAccessibleBy($mhsInformatika));
         $scheduleInf = $test->scheduleFor($mhsInformatika);
         $this->assertNotNull($scheduleInf);
-        $this->assertEquals('Informatika', $scheduleInf->prodi);
-        $this->assertEquals('A', $scheduleInf->kelas);
+        $this->assertEquals($kelasInfA->id, $scheduleInf->classroom_id);
 
         // Mhs SI A: bisa akses, scheduleFor menemukan jadwal SI A (bukan Informatika A!)
         $this->assertTrue($test->isAccessibleBy($mhsSI));
         $scheduleSI = $test->scheduleFor($mhsSI);
         $this->assertNotNull($scheduleSI);
-        $this->assertEquals('Sistem Informasi', $scheduleSI->prodi);
-        $this->assertEquals('A', $scheduleSI->kelas);
+        $this->assertEquals($kelasSIA->id, $scheduleSI->classroom_id);
 
         // Kedua jadwal harus berbeda (ID berbeda)
         $this->assertNotEquals($scheduleInf->id, $scheduleSI->id);
@@ -945,11 +964,29 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q1', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
         Question::create(['test_id' => $test->id, 'tipe' => 'pilihan_ganda', 'pertanyaan' => 'Q2', 'opsi_a' => 'A', 'opsi_b' => 'B', 'opsi_c' => 'C', 'opsi_d' => 'D', 'jawaban_benar' => 'a']);
 
+        $kelasA = Classroom::create([
+            'dosen_id' => $this->dosen->id,
+            'nama_matkul' => 'Ketat',
+            'nama_kelas' => 'A',
+            'prodi' => 'Informatika',
+            'kode_kelas' => 'KTATA2',
+            'is_open' => true,
+        ]);
+        $kelasB = Classroom::create([
+            'dosen_id' => $this->dosen->id,
+            'nama_matkul' => 'Ketat',
+            'nama_kelas' => 'B',
+            'prodi' => 'Informatika',
+            'kode_kelas' => 'KTATB2',
+            'is_open' => true,
+        ]);
+        $kelasA->mahasiswas()->attach($mhsA->id);
+        $kelasB->mahasiswas()->attach($mhsB->id);
+
         // Kelas A: 08:00 - 10:00
         TestSchedule::create([
             'test_id' => $test->id,
-            'prodi' => 'Informatika',
-            'kelas' => 'A',
+            'classroom_id' => $kelasA->id,
             'tanggal' => now()->toDateString(),
             'jam_mulai' => '08:00',
             'jam_selesai' => '10:00',
@@ -958,8 +995,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         // Kelas B: 12:00 - 14:00
         TestSchedule::create([
             'test_id' => $test->id,
-            'prodi' => 'Informatika',
-            'kelas' => 'B',
+            'classroom_id' => $kelasB->id,
             'tanggal' => now()->toDateString(),
             'jam_mulai' => '12:00',
             'jam_selesai' => '14:00',
@@ -979,7 +1015,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $attemptA = Attempt::create([
             'test_id' => $test->id,
             'user_id' => $mhsA->id,
-            'started_at' => Carbon::parse(now()->toDateString() . ' 08:30'),
+            'started_at' => Carbon::parse(now()->toDateString().' 08:30'),
             'finished_at' => null,
             'question_ids' => [1, 2], // placeholder ids
         ]);
@@ -994,7 +1030,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $attemptB = Attempt::create([
             'test_id' => $test->id,
             'user_id' => $mhsB->id,
-            'started_at' => Carbon::parse(now()->toDateString() . ' 12:30'),
+            'started_at' => Carbon::parse(now()->toDateString().' 12:30'),
             'finished_at' => null,
             'question_ids' => [1, 2],
         ]);
@@ -1066,24 +1102,24 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $this->assertCount(3, $response->viewData('attempts'));
 
         // Filter prodi=Informatika: hanya 2 peserta (Inf A + Inf B)
-        $response = $this->actingAs($this->dosen)->get(route('dosen.nilai', $test) . '?prodi=Informatika');
+        $response = $this->actingAs($this->dosen)->get(route('dosen.nilai', $test).'?prodi=Informatika');
         $response->assertOk();
         $this->assertCount(2, $response->viewData('attempts'));
 
         // Filter kelas=A: 2 peserta (Inf A + SI A)
-        $response = $this->actingAs($this->dosen)->get(route('dosen.nilai', $test) . '?kelas=A');
+        $response = $this->actingAs($this->dosen)->get(route('dosen.nilai', $test).'?kelas=A');
         $response->assertOk();
         $this->assertCount(2, $response->viewData('attempts'));
 
         // Filter prodi=Informatika&kelas=A: hanya 1 peserta (Inf A)
-        $response = $this->actingAs($this->dosen)->get(route('dosen.nilai', $test) . '?prodi=Informatika&kelas=A');
+        $response = $this->actingAs($this->dosen)->get(route('dosen.nilai', $test).'?prodi=Informatika&kelas=A');
         $response->assertOk();
         $attempts = $response->viewData('attempts');
         $this->assertCount(1, $attempts);
         $this->assertEquals($mhsInfA->id, $attempts->first()->user_id);
 
         // Filter prodi=Sistem Informasi&kelas=B: 0 peserta
-        $response = $this->actingAs($this->dosen)->get(route('dosen.nilai', $test) . '?prodi=Sistem+Informasi&kelas=B');
+        $response = $this->actingAs($this->dosen)->get(route('dosen.nilai', $test).'?prodi=Sistem+Informasi&kelas=B');
         $response->assertOk();
         $this->assertCount(0, $response->viewData('attempts'));
     }
@@ -1128,23 +1164,23 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         $this->actingAs($mhsSIB)->get(route('mhs.mulai', $test));
 
         // Tanpa filter: 2 peserta
-        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/' . $test->id . '/live-monitoring');
+        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/'.$test->id.'/live-monitoring');
         $response->assertOk()->assertJsonCount(2, 'attempts');
 
         // Filter prodi=Informatika: hanya 1
-        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/' . $test->id . '/live-monitoring?prodi=Informatika');
+        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/'.$test->id.'/live-monitoring?prodi=Informatika');
         $response->assertOk()
             ->assertJsonCount(1, 'attempts')
             ->assertJsonPath('attempts.0.user.prodi', 'Informatika');
 
         // Filter kelas=B: hanya 1
-        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/' . $test->id . '/live-monitoring?kelas=B');
+        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/'.$test->id.'/live-monitoring?kelas=B');
         $response->assertOk()
             ->assertJsonCount(1, 'attempts')
             ->assertJsonPath('attempts.0.user.kelas', 'B');
 
         // Filter prodi=Informatika&kelas=B: 0
-        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/' . $test->id . '/live-monitoring?prodi=Informatika&kelas=B');
+        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/'.$test->id.'/live-monitoring?prodi=Informatika&kelas=B');
         $response->assertOk()->assertJsonCount(0, 'attempts');
     }
 
@@ -1202,11 +1238,25 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
             'sifat' => 'fleksibel',
         ]);
 
+        $kelasA = Classroom::create([
+            'dosen_id' => $this->dosen->id,
+            'nama_matkul' => 'Komposit',
+            'nama_kelas' => 'A',
+            'kode_kelas' => 'KOMPA2',
+            'is_open' => true,
+        ]);
+        $kelasB = Classroom::create([
+            'dosen_id' => $this->dosen->id,
+            'nama_matkul' => 'Komposit',
+            'nama_kelas' => 'B',
+            'kode_kelas' => 'KOMPB2',
+            'is_open' => true,
+        ]);
+
         // Jadwal A: sudah selesai (kemarin)
         TestSchedule::create([
             'test_id' => $test->id,
-            'prodi' => 'Informatika',
-            'kelas' => 'A',
+            'classroom_id' => $kelasA->id,
             'tanggal' => now()->subDay()->toDateString(),
             'jam_mulai' => '08:00',
             'jam_selesai' => '10:00',
@@ -1215,8 +1265,7 @@ class ExamEdgeCasesAndConcurrencyTest extends TestCase
         // Jadwal B: sedang berlangsung (hari ini penuh)
         TestSchedule::create([
             'test_id' => $test->id,
-            'prodi' => 'Informatika',
-            'kelas' => 'B',
+            'classroom_id' => $kelasB->id,
             'tanggal' => now()->toDateString(),
             'jam_mulai' => '00:00',
             'jam_selesai' => '23:59',

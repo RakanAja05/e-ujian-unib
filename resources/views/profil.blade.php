@@ -16,6 +16,7 @@
         <label>Tanggal Lahir</label><input type="date" name="tanggal_lahir" value="{{ old('tanggal_lahir',$user->tanggal_lahir?->format('Y-m-d')) }}">
         <label>Nomor Handphone</label><input name="no_hp" value="{{ old('no_hp',$user->no_hp) }}">
         @if($user->role === 'mahasiswa')
+        <label>NIM</label><input value="{{ $user->nomor_induk ?: '-' }}" readonly disabled style="background:#f0f2f5;color:#666;cursor:not-allowed">
         <label>Program Studi</label><input value="{{ $user->prodi ?: '-' }}" readonly disabled style="background:#f0f2f5;color:#666;cursor:not-allowed">
         <label>Kelas</label><input value="{{ $user->kelas ?: '-' }}" readonly disabled style="background:#f0f2f5;color:#666;cursor:not-allowed">
         @else
@@ -24,6 +25,7 @@
         @endif
         <label>Foto Profil</label><input type="file" name="avatar" accept="image/*"></div>
       <div><b>Email</b>{{ $user->email }}<br><br>
+        <b>NIM / NIP</b>{{ $user->nomor_induk ?: '-' }}<br><br>
         <b>Status</b>{{ $user->role=='dosen' ? 'Dosen' : 'Mahasiswa' }} {{ $user->status }}<br><br>
         <b>Fakultas</b>{{ $user->fakultas }}<br><br>
         <b>Prodi</b>{{ $user->prodi }}<br><br>

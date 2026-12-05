@@ -8,6 +8,9 @@
   <div class="grid">
     @forelse($aktif as $t)
     <div class="card"><div class="body"><b>{{ $t->judul }}</b>
+      @if($t->schedules->isNotEmpty())
+        Kelas : {{ $t->schedules->map(fn($s) => $s->classroom ? $s->classroom->nama_matkul.' ('.$s->classroom->nama_kelas.')' : '-')->implode(', ') }}<br>
+      @endif
       Mulai : {{ $t->tanggal_indo }}<br>Waktu : {{ $t->waktu }}<br>Durasi : {{ $t->durasi }} Menit<br>Sifat : {{ ucfirst($t->sifat) }}</div>      
       <div class="foot actions">
         <a href="{{ route('dosen.live-monitoring', $t) }}" class="btn btn-green">Live Monitoring</a>
@@ -27,6 +30,9 @@
   <div class="grid">
     @forelse($riwayat as $t)
     <div class="card"><div class="body"><b>{{ $t->judul }}</b>
+      @if($t->schedules->isNotEmpty())
+        Kelas : {{ $t->schedules->map(fn($s) => $s->classroom ? $s->classroom->nama_matkul.' ('.$s->classroom->nama_kelas.')' : '-')->implode(', ') }}<br>
+      @endif
       Mulai : {{ $t->tanggal_indo }}<br>Waktu : {{ $t->waktu }}<br>Durasi : {{ $t->durasi }} Menit<br>Sifat : {{ ucfirst($t->sifat) }}</div>
       <div class="foot">
         <a href="{{ route('dosen.nilai', $t) }}" class="btn btn-blue">Lihat Nilai</a>

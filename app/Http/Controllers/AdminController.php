@@ -1,4 +1,5 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use App\Models\Test;
@@ -10,12 +11,12 @@ class AdminController extends Controller
 {
     public function index()
     {
-        return view('admin.index', ['tests' => Test::orderByDesc('tanggal')->get()]);
+        return view('admin.index', ['tests' => Test::with('schedules.classroom')->orderByDesc('tanggal')->get()]);
     }
 
     public function detail(Test $test)
     {
-        $test->load('dosen')->loadCount('questions');
+        $test->load(['dosen', 'schedules.classroom'])->loadCount('questions');
         $test->setRelation('attempts', $test->getPrimaryAttempts());
 
         return view('admin.detail', ['test' => $test]);
@@ -24,15 +25,17 @@ class AdminController extends Controller
     public function users(string $role)
     {
         abort_unless(in_array($role, ['mahasiswa', 'dosen']), 404);
+
         return view('admin.users', ['role' => $role, 'users' => User::where('role', $role)->orderBy('name')->get()]);
     }
 
     public function createUser(string $role)
     {
         $this->validateRole($role);
+
         return view('admin.user-form', [
             'role' => $role,
-            'user' => new User(),
+            'user' => new User,
             'prodiByFaculty' => $this->prodiByFaculty(),
         ]);
     }
@@ -50,12 +53,14 @@ class AdminController extends Controller
     public function userDetail(string $role, User $user)
     {
         $this->ensureUserRole($role, $user);
+
         return view('admin.user-detail', compact('role', 'user'));
     }
 
     public function editUser(string $role, User $user)
     {
         $this->ensureUserRole($role, $user);
+
         return view('admin.user-form', [
             'role' => $role,
             'user' => $user,

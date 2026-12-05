@@ -20,14 +20,16 @@
 - `app/Http/Controllers/`: Fat-controller pattern (no FormRequest/Service/Policy yet):
   - `AuthController.php`: Email/password login, registration, Google OAuth + OTP, single-device session enforcement.
   - `MahasiswaController.php`: Exam dashboard, `mulai` (attempt init + lock), `autosave` (AJAX), `kirim` (submit + grace period), `remedial`, `hasil`.
-  - `DosenController.php`: Test CRUD, per-class schedules, question CRUD + media upload, grading (`nilai`, `updateNilai`), `liveMonitoring` (HTML + 3s JSON polling).
+  - `DosenController.php`: Test CRUD, per-classroom schedules (`classroom_id` ownership validated), question CRUD + media upload, grading (`nilai`, `updateNilai`), `liveMonitoring` (HTML + 3s JSON polling).
+  - `ClassroomController.php`: Dosen classroom CRUD + join-code management (`generateKodeKelas`, `toggleOpen`, `removeMahasiswa`) and mahasiswa enrollment (`join`, `leave`).
   - `AdminController.php`: Test overview/detail, `dosen`/`mahasiswa` user CRUD.
-  - `ProfileController.php`: User profile & avatar update.
-- `app/Models/`: `User`, `Test`, `Question`, `Attempt`, `Answer`, `TestSchedule`.
-  - `Test` handles schedule matching (`scheduleFor`, `isAccessibleBy`), active/ended window checks (`berlangsung`, `selesai`), and remedial deduplication (`getPrimaryAttempts`).
+  - `ProfileController.php`: User profile & avatar update (`nomor_induk`, `prodi`, `kelas` locked for mahasiswa).
+- `app/Models/`: `User`, `Classroom`, `Test`, `Question`, `Attempt`, `Answer`, `TestSchedule`.
+  - `Classroom` handles class enrollment (`mahasiswas`) and 6-char join codes (`generateKodeKelas`), linked to `TestSchedule` via `classroom_id`.
+  - `Test` handles classroom-based schedule matching (`scheduleFor`, `isAccessibleBy`), active/ended window checks (`berlangsung`, `selesai`), and remedial deduplication (`getPrimaryAttempts`).
   - `Answer` maps `pilihan` accessor/mutator to `jawaban` column.
 - `config/exam.php`: `submit_grace_seconds` (default 60s).
-- `database/migrations/`: Core exam tables (`tests`, `questions`, `attempts`, `answers`, `test_schedules`) + default Laravel tables (`users`, `sessions`, `cache`, `jobs`).
+- `database/migrations/`: Core exam tables (`tests`, `questions`, `attempts`, `answers`, `classrooms`, `classroom_user`, `test_schedules` with `classroom_id` + `UNIQUE(test_id, classroom_id)`) + default Laravel tables (`users`, `sessions`, `cache`, `jobs`).
 
 ## Exam Domain Invariants
 - Never trust client timer or client scores: always validate deadlines server-side via `started_at + durasi` (capped at schedule `selesai_at` when `sifat === 'ketat'`).
@@ -40,7 +42,7 @@
 ## Supabase PostgreSQL Rules
 - If using Supabase Transaction Pooler (port `6543`), `config/database.php` `pgsql` connection MUST enable `PDO::ATTR_EMULATE_PREPARES => true`.
 - Keep DB transactions short; avoid N+1 queries inside polling (`liveMonitoring`) and submit loops (`kirim`) to prevent pool exhaustion alongside DB-backed sessions/cache.
-- Enforce critical invariants at DB level with Postgres-safe constraints/indexes (e.g. `UNIQUE(attempt_id, question_id)` on `answers`, partial unique index for active attempts, eager-load `schedules` before calling `Test::selesai()`/`berlangsung()`).
+- Enforce critical invariants at DB level with Postgres-safe constraints/indexes (e.g. `UNIQUE(attempt_id, question_id)` on `answers`, `UNIQUE(classroom_id, user_id)` on `classroom_user`, `UNIQUE(test_id, classroom_id)` on `test_schedules`, partial unique index for active attempts, eager-load `schedules.classroom` and `enrolledClassrooms` before calling `Test::selesai()`/`berlangsung()`).
 
 ## Coding & Repo Rules
 - Read-only / minimal token budget: never read `vendor/`, `node_modules/`, `public/build/`, `storage/`, `bootstrap/cache/`, or lockfiles.

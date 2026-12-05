@@ -10,8 +10,7 @@ class TestSchedule extends Model
 {
     protected $fillable = [
         'test_id',
-        'prodi',
-        'kelas',
+        'classroom_id',
         'tanggal',
         'jam_mulai',
         'jam_selesai',
@@ -26,14 +25,19 @@ class TestSchedule extends Model
         return $this->belongsTo(Test::class);
     }
 
+    public function classroom(): BelongsTo
+    {
+        return $this->belongsTo(Classroom::class);
+    }
+
     public function getMulaiAtAttribute(): Carbon
     {
-        return Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_mulai);
+        return Carbon::parse($this->tanggal->format('Y-m-d').' '.$this->jam_mulai);
     }
 
     public function getSelesaiAtAttribute(): Carbon
     {
-        return Carbon::parse($this->tanggal->format('Y-m-d') . ' ' . $this->jam_selesai);
+        return Carbon::parse($this->tanggal->format('Y-m-d').' '.$this->jam_selesai);
     }
 
     public function getTanggalIndoAttribute(): string
@@ -43,7 +47,7 @@ class TestSchedule extends Model
 
     public function getWaktuAttribute(): string
     {
-        return substr($this->jam_mulai, 0, 5) . ' - ' . substr($this->jam_selesai, 0, 5);
+        return substr($this->jam_mulai, 0, 5).' - '.substr($this->jam_selesai, 0, 5);
     }
 
     public function berlangsung(): bool
