@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -23,6 +24,10 @@ return new class extends Migration
 
             $table->index('test_id');
         });
+
+        if (in_array(Schema::getConnection()->getDriverName(), ['pgsql', 'sqlite'], true)) {
+            DB::statement('CREATE UNIQUE INDEX IF NOT EXISTS attempts_active_test_user_unique ON attempts (test_id, user_id) WHERE finished_at IS NULL');
+        }
     }
 
     /**
@@ -30,6 +35,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (in_array(Schema::getConnection()->getDriverName(), ['pgsql', 'sqlite'], true)) {
+            DB::statement('DROP INDEX IF EXISTS attempts_active_test_user_unique');
+        }
+
         Schema::dropIfExists('attempts');
     }
 };

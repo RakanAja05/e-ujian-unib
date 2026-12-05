@@ -48,3 +48,4 @@
 - Read-only / minimal token budget: never read `vendor/`, `node_modules/`, `public/build/`, `storage/`, `bootstrap/cache/`, or lockfiles.
 - Follow existing PHP/Blade style and Indonesian UI copy/route naming. Do not refactor unrelated code.
 - Keep edits surgical; write or update PHPUnit feature tests (`tests/Feature/`) using `RefreshDatabase` for every bug fix or behavior change, and run `php artisan test` before claiming completion.
+- During the development phase, database schema changes may directly edit base `create_*` migration files to keep `database/migrations/` clean.

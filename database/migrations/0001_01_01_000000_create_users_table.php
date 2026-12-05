@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -30,6 +31,10 @@ return new class extends Migration
             $table->rememberToken();
             $table->timestamps();
         });
+
+        if (in_array(Schema::getConnection()->getDriverName(), ['pgsql', 'sqlite'], true)) {
+            DB::statement("CREATE UNIQUE INDEX IF NOT EXISTS users_nomor_induk_unique ON users (nomor_induk) WHERE nomor_induk IS NOT NULL AND nomor_induk <> ''");
+        }
     }
 
     /**
@@ -37,6 +42,10 @@ return new class extends Migration
      */
     public function down(): void
     {
+        if (in_array(Schema::getConnection()->getDriverName(), ['pgsql', 'sqlite'], true)) {
+            DB::statement('DROP INDEX IF EXISTS users_nomor_induk_unique');
+        }
+
         Schema::dropIfExists('users');
     }
 };

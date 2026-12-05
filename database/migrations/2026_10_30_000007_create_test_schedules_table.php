@@ -14,14 +14,14 @@ return new class extends Migration
         Schema::create('test_schedules', function (Blueprint $table) {
             $table->id();
             $table->foreignId('test_id')->constrained('tests')->cascadeOnDelete();
-            $table->string('prodi')->nullable();
-            $table->string('kelas');
+            $table->foreignId('classroom_id')->constrained('classrooms')->cascadeOnDelete();
             $table->date('tanggal');
             $table->time('jam_mulai');
             $table->time('jam_selesai');
             $table->timestamps();
 
-            $table->unique(['test_id', 'prodi', 'kelas']);
+            $table->unique(['test_id', 'classroom_id']);
+            $table->index('classroom_id');
         });
     }
 

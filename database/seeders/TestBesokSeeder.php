@@ -2,7 +2,11 @@
 
 namespace Database\Seeders;
 
-use App\Models\{Question, Test, TestSchedule, User};
+use App\Models\Classroom;
+use App\Models\Question;
+use App\Models\Test;
+use App\Models\TestSchedule;
+use App\Models\User;
 use Illuminate\Database\Seeder;
 
 class TestBesokSeeder extends Seeder
@@ -10,10 +14,16 @@ class TestBesokSeeder extends Seeder
     public function run(): void
     {
         $dosen = User::where('role', 'dosen')->first();
+        $mhs1 = User::where('email', 'mhs1@unib.ac.id')->first();
+        $mhs2 = User::where('email', 'mhs2@unib.ac.id')->first();
+        $mhs3 = User::where('email', 'mhs3@unib.ac.id')->first();
 
-        if (!$dosen) {
+        if (! $dosen) {
             $this->call(UserSeeder::class);
             $dosen = User::where('role', 'dosen')->first();
+            $mhs1 = User::where('email', 'mhs1@unib.ac.id')->first();
+            $mhs2 = User::where('email', 'mhs2@unib.ac.id')->first();
+            $mhs3 = User::where('email', 'mhs3@unib.ac.id')->first();
         }
 
         // Hapus test besok demo sebelumnya jika ada agar idempotent saat re-seed
@@ -34,19 +44,48 @@ class TestBesokSeeder extends Seeder
             'kkm' => 70,
         ]);
 
+        $kelasA = Classroom::firstOrCreate(
+            ['kode_kelas' => 'PWBA26'],
+            [
+                'dosen_id' => $dosen->id,
+                'nama_matkul' => 'Pemrograman Web & Basis Data',
+                'nama_kelas' => 'A',
+                'prodi' => 'Informatika',
+                'semester' => 'Genap 2025/2026',
+                'is_open' => true,
+            ]
+        );
+        $kelasB = Classroom::firstOrCreate(
+            ['kode_kelas' => 'PWBB26'],
+            [
+                'dosen_id' => $dosen->id,
+                'nama_matkul' => 'Pemrograman Web & Basis Data',
+                'nama_kelas' => 'B',
+                'prodi' => 'Informatika',
+                'semester' => 'Genap 2025/2026',
+                'is_open' => true,
+            ]
+        );
+
+        $kelasAMembers = array_values(array_filter([$mhs1?->id, $mhs2?->id]));
+        if ($kelasAMembers !== []) {
+            $kelasA->mahasiswas()->syncWithoutDetaching($kelasAMembers);
+        }
+        if ($mhs3) {
+            $kelasB->mahasiswas()->syncWithoutDetaching([$mhs3->id]);
+        }
+
         // Jadwal per kelas (besok)
         TestSchedule::create([
             'test_id' => $testBesok->id,
-            'prodi' => 'Informatika',
-            'kelas' => 'A',
+            'classroom_id' => $kelasA->id,
             'tanggal' => now()->addDay()->toDateString(),
             'jam_mulai' => '00:01',
             'jam_selesai' => '23:59',
         ]);
         TestSchedule::create([
             'test_id' => $testBesok->id,
-            'prodi' => 'Informatika',
-            'kelas' => 'B',
+            'classroom_id' => $kelasB->id,
             'tanggal' => now()->addDay()->toDateString(),
             'jam_mulai' => '00:01',
             'jam_selesai' => '23:59',
