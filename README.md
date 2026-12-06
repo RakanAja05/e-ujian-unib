@@ -32,8 +32,10 @@ Run `php artisan migrate:fresh --seed` locally to populate the QA accounts below
 
 ## Screenshots
 
-| Classroom Workspace (3-Tab) | Exam Interface (Timer & Autosave) |
+| Lecturer Classrooms | Student Classrooms & Join Code |
 | :---: | :---: |
+| ![Lecturer Classrooms](docs/screenshots/lecturer-classrooms.png) | ![Student Classrooms](docs/screenshots/student-classrooms.png) |
+| **Classroom Workspace (3-Tab)** | **Exam Interface (Timer & Autosave)** |
 | ![Classroom Workspace](docs/screenshots/classroom-workspace.png) | ![Exam Interface](docs/screenshots/exam-interface.png) |
 | **Live Monitoring (3s Polling)** | **Essay Grading Workspace** |
 | ![Live Monitoring](docs/screenshots/live-monitoring.png) | ![Essay Grading Workspace](docs/screenshots/essay-grading.png) |
