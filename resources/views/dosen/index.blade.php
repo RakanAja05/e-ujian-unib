@@ -13,13 +13,13 @@
       @endif
       Mulai : {{ $t->tanggal_indo }}<br>Waktu : {{ $t->waktu }}<br>Durasi : {{ $t->durasi }} Menit<br>Sifat : {{ ucfirst($t->sifat) }}</div>      
       <div class="foot actions">
-        <a href="{{ route('dosen.live-monitoring', $t) }}" class="btn btn-green">Live Monitoring</a>
-        <a href="{{ route('dosen.soal', $t) }}" class="btn btn-blue">Tambah Soal</a>
-        <a href="{{ route('dosen.edit', $t) }}" class="btn btn-blue">Edit</a>
+        <a href="{{ route('dosen.live-monitoring', $t) }}" class="btn btn-blue btn-sm">Live Monitoring</a>
+        <a href="{{ route('dosen.soal', $t) }}" class="btn btn-ghost btn-sm">Tambah Soal</a>
+        <a href="{{ route('dosen.edit', $t) }}" class="btn btn-ghost btn-sm">Edit</a>
         <form method="POST" action="{{ route('dosen.destroy', $t) }}" onsubmit="return confirm('Hapus tes ini?')">
           @csrf
           @method('DELETE')
-          <button class="btn btn-red">Hapus</button>
+          <button class="btn btn-ghost-danger btn-sm">Hapus</button>
         </form>
       </div>
     </div>
@@ -35,8 +35,8 @@
       @endif
       Mulai : {{ $t->tanggal_indo }}<br>Waktu : {{ $t->waktu }}<br>Durasi : {{ $t->durasi }} Menit<br>Sifat : {{ ucfirst($t->sifat) }}</div>
       <div class="foot">
-        <a href="{{ route('dosen.nilai', $t) }}" class="btn btn-blue">Lihat Nilai</a>
-        <a href="{{ route('dosen.live-monitoring', $t) }}" class="btn btn-gray">Monitoring</a>
+        <a href="{{ route('dosen.nilai', $t) }}" class="btn btn-blue btn-sm">Lihat Nilai</a>
+        <a href="{{ route('dosen.live-monitoring', $t) }}" class="btn btn-ghost btn-sm">Monitoring</a>
       </div></div>
     @empty <p>Belum ada riwayat.</p> @endforelse
   </div>

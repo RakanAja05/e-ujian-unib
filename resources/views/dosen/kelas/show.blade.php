@@ -20,7 +20,7 @@
             <span>{{ $classroom->semester ?: 'Semester -' }}</span>
             <span aria-hidden="true">&bull;</span>
             <span>Kode: <span class="code-chip mono" translate="no">{{ $classroom->kode_kelas }}</span></span>
-            <span class="badge {{ $classroom->is_open ? 'badge-green' : 'badge-red' }}">
+            <span class="badge {{ $classroom->is_open ? 'badge-green' : 'badge-gray' }}">
               {{ $classroom->is_open ? 'Dibuka' : 'Ditutup' }}
             </span>
           </div>
@@ -28,11 +28,11 @@
       </div>
 
       <div class="ws-actions">
-        <a href="{{ route('dosen.kelas.edit', $classroom) }}" class="btn btn-gray">Edit Kelas</a>
+        <a href="{{ route('dosen.kelas.edit', $classroom) }}" class="btn btn-ghost">Edit Kelas</a>
         <form method="POST" action="{{ route('dosen.kelas.destroy', $classroom) }}" onsubmit="return confirm('Hapus kelas ini beserta keanggotaannya?')">
           @csrf
           @method('DELETE')
-          <button type="submit" class="btn btn-danger-outline">Hapus Kelas</button>
+          <button type="submit" class="btn btn-ghost-danger">Hapus Kelas</button>
         </form>
       </div>
     </div>
@@ -164,7 +164,7 @@
               <form method="POST" action="{{ route('dosen.kelas.detach-test', [$classroom, $s]) }}" onsubmit="return confirm('Lepas tes ini dari kelas {{ $classroom->nama_kelas }}? Soal dan data tes tetap tersimpan di Bank Tes.')">
                 @csrf
                 @method('DELETE')
-                <button type="submit" class="btn btn-danger-outline btn-sm" title="Lepas dari Kelas" aria-label="Lepas {{ $t->judul }} dari kelas">Lepas</button>
+                <button type="submit" class="btn btn-ghost-danger btn-sm" title="Lepas dari Kelas" aria-label="Lepas {{ $t->judul }} dari kelas">Lepas</button>
               </form>
             </div>
           </div>
@@ -190,7 +190,7 @@
             <span id="kode-kelas-text" class="code-display mono" translate="no">{{ $classroom->kode_kelas }}</span>
             <button type="button" id="copy-kode-btn" class="btn btn-blue btn-sm" onclick="copyKodeKelas()">Salin Kode</button>
             <span id="copy-kode-status" class="sr-only" aria-live="polite"></span>
-            <span class="badge {{ $classroom->is_open ? 'badge-green' : 'badge-red' }}">
+            <span class="badge {{ $classroom->is_open ? 'badge-green' : 'badge-gray' }}">
               {{ $classroom->is_open ? 'Pendaftaran Dibuka' : 'Pendaftaran Ditutup' }}
             </span>
           </div>
@@ -198,11 +198,11 @@
         <div class="ws-actions">
           <form method="POST" action="{{ route('dosen.kelas.regenerate', $classroom) }}" onsubmit="return confirm('Buat kode kelas baru? Kode lama tidak akan berlaku.')">
             @csrf
-            <button type="submit" class="btn btn-yellow btn-sm">Regenerate Kode</button>
+            <button type="submit" class="btn btn-ghost btn-sm">Regenerate Kode</button>
           </form>
           <form method="POST" action="{{ route('dosen.kelas.toggle-open', $classroom) }}">
             @csrf
-            <button type="submit" class="btn btn-sm {{ $classroom->is_open ? 'btn-red' : 'btn-green' }}">
+            <button type="submit" class="btn btn-sm {{ $classroom->is_open ? 'btn-ghost-danger' : 'btn-blue' }}">
               {{ $classroom->is_open ? 'Tutup Pendaftaran' : 'Buka Pendaftaran' }}
             </button>
           </form>
@@ -243,7 +243,7 @@
                   <form method="POST" action="{{ route('dosen.kelas.remove-mahasiswa', [$classroom, $mhs]) }}" onsubmit="return confirm('Keluarkan {{ $mhs->name }} dari kelas ini?')" style="margin:0">
                     @csrf
                     @method('DELETE')
-                    <button type="submit" class="btn btn-red btn-sm">Keluarkan</button>
+                    <button type="submit" class="btn btn-ghost-danger btn-sm">Keluarkan</button>
                   </form>
                 </td>
               </tr>

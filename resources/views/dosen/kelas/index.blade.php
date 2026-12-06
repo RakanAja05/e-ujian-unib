@@ -16,32 +16,26 @@
 
   <div class="grid">
     @forelse($classrooms as $c)
-    <article class="card">
+    <article class="card class-card">
       <div class="body">
         <div class="card-head">
           <h2 class="card-title">{{ $c->nama_matkul }}</h2>
-          <span class="badge {{ $c->is_open ? 'badge-green' : 'badge-red' }}">
+          <span class="badge {{ $c->is_open ? 'badge-green' : 'badge-gray' }}">
             {{ $c->is_open ? 'Dibuka' : 'Ditutup' }}
           </span>
         </div>
 
-        <div class="card-meta">
-          <div class="card-meta-row">
-            <span class="card-meta-label">Kelas</span>
-            <span class="card-meta-val">{{ $c->nama_kelas }}</span>
-          </div>
-          <div class="card-meta-row">
-            <span class="card-meta-label">Prodi</span>
-            <span class="card-meta-val">{{ $c->prodi ?: '-' }}</span>
-          </div>
-          <div class="card-meta-row">
-            <span class="card-meta-label">Semester</span>
-            <span class="card-meta-val">{{ $c->semester ?: '-' }}</span>
-          </div>
-          <div class="card-meta-row">
-            <span class="card-meta-label">Kode Kelas</span>
-            <span class="code-chip mono" translate="no">{{ $c->kode_kelas }}</span>
-          </div>
+        <div class="class-card-subtitle">
+          <span class="meta-strong">Kelas {{ $c->nama_kelas }}</span>
+          <span class="meta-dot" aria-hidden="true">&bull;</span>
+          <span>{{ $c->prodi ?: '-' }}</span>
+          <span class="meta-dot" aria-hidden="true">&bull;</span>
+          <span>{{ $c->semester ?: '-' }}</span>
+        </div>
+
+        <div class="class-card-code">
+          <span class="class-card-code-label">Kode Kelas</span>
+          <span class="code-chip mono" translate="no">{{ $c->kode_kelas }}</span>
         </div>
 
         <div class="card-stats">
@@ -52,13 +46,13 @@
       </div>
 
       <div class="foot split">
-        <a href="{{ route('dosen.kelas.show', $c) }}" class="btn btn-green">Masuk Kelas</a>
+        <a href="{{ route('dosen.kelas.show', $c) }}" class="btn btn-blue btn-sm">Masuk Kelas</a>
         <div class="card-actions-group">
-          <a href="{{ route('dosen.kelas.edit', $c) }}" class="btn btn-gray btn-sm">Edit</a>
+          <a href="{{ route('dosen.kelas.edit', $c) }}" class="btn btn-ghost btn-sm">Edit</a>
           <form method="POST" action="{{ route('dosen.kelas.destroy', $c) }}" onsubmit="return confirm('Hapus kelas ini beserta keanggotaannya?')">
             @csrf
             @method('DELETE')
-            <button type="submit" class="btn btn-red btn-sm">Hapus</button>
+            <button type="submit" class="btn btn-ghost-danger btn-sm">Hapus</button>
           </form>
         </div>
       </div>
