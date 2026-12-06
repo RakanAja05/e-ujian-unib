@@ -1,86 +1,151 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# E-Ujian UNIB — Campus Online Examination Platform
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A classroom-first university Computer-Based Testing (CBT) and online examination platform built for **Universitas Bengkulu** with **Laravel 11** and **PostgreSQL (Supabase)**. Engineered with server-authoritative timers, database-level concurrency locks, single-device session enforcement, and real-time lecturer monitoring.
 
-## About Laravel
+[![CI](https://github.com/ikhwnmkt/e-ujian-unib/actions/workflows/ci.yml/badge.svg)](https://github.com/ikhwnmkt/e-ujian-unib/actions/workflows/ci.yml)
+![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
+![Laravel 11](https://img.shields.io/badge/Laravel-11-FF2D20?logo=laravel&logoColor=white)
+![PostgreSQL / Supabase](https://img.shields.io/badge/PostgreSQL-Supabase-3ECF8E?logo=postgresql&logoColor=white)
+![FrankenPHP](https://img.shields.io/badge/Runtime-FrankenPHP-162D59)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Live Demo & Demo Accounts
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+> **Live Demo:** `https://<your-live-demo-url>` *(deploy preview placeholder)*
 
-## Deploy to Vercel
+Run `php artisan migrate:fresh --seed` locally to populate the QA accounts below (all passwords: `password`):
 
-This Laravel application can run on Vercel using the container runtime, FrankenPHP, and the root `Dockerfile`.
+| Role | Email | Password | Status | Seeded Scenario |
+| :--- | :--- | :--- | :--- | :--- |
+| Admin | `admin@unib.ac.id` | `password` | Active | Platform administrator |
+| Lecturer (`dosen`) | `dosen@unib.ac.id` | `password` | Active | Owns SDA, AKA, and PWB classrooms & exams |
+| Lecturer (`dosen`) | `dosen2@unib.ac.id` | `password` | Active | Owns JK classroom (`JK26AA`, isolation test) |
+| Student (`mahasiswa`) | `mhs1@unib.ac.id` | `password` | Active | Class A; fresh active MC & Essay exams, passed archive (`80`) |
+| Student (`mahasiswa`) | `mhs2@unib.ac.id` | `password` | Active | Class A; passed MC remedial (`40 -> 80`), live Essay |
+| Student (`mahasiswa`) | `mhs3@unib.ac.id` | `password` | Active | Class B & `JK26AA`; failed MC (`50`), ungraded Essay |
+| Student (`mahasiswa`) | `mhs4@unib.ac.id` | `password` | Active | Unenrolled; test joining a classroom via join code (e.g. `SDAA26`) |
+| Student (`mahasiswa`) | `mhs5@unib.ac.id` | `password` | Active | Class A; live MC (5 saved answers), graded Essay (`85`) |
+| Student (`mahasiswa`) | `mhs_nonaktif@unib.ac.id` | `password` | Inactive | Verifies login and OTP blocking for inactive accounts |
 
-Before deploying:
+---
 
-1. Connect the repository to a Vercel project and select the Container preset.
-2. Add production environment variables in Vercel: `APP_KEY`, `APP_URL`, `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_SSLMODE`, `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM_ADDRESS`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Set `APP_ENV=production` and `APP_DEBUG=false`. Use a persistent external PostgreSQL database and set `SESSION_DRIVER=database`, `CACHE_STORE=database`, and `QUEUE_CONNECTION=sync`.
-3. Set the Google OAuth callback URL to `https://<your-domain>/auth/google/callback` in the Google OAuth client. The app uses that URL from `APP_URL` by default; set `GOOGLE_REDIRECT_URI` only if you need to override it.
-4. Run `php artisan migrate --force` against the production database once, from a trusted release environment. Do not run migrations at container startup.
-5. Deploy with the Vercel CLI (`vercel deploy --prod`) or import the repository in Vercel.
+## Screenshots
 
-The application currently stores uploaded avatars and question media on the local `public` disk. Vercel container storage is ephemeral, so uploads will not be durable across deployments or instances; configure persistent object storage and update the app's upload/display paths before relying on uploaded media in production. Never commit `.env` or paste secret values into chat.
+> Add captured screenshots to `docs/screenshots/` to render them below.
 
-### CI and deployment changes
+| Classroom Workspace (3-Tab) | Exam Interface (Timer & Autosave) |
+| :---: | :---: |
+| ![Classroom Workspace](docs/screenshots/classroom-workspace.png) | ![Exam Interface](docs/screenshots/exam-interface.png) |
+| **Live Monitoring (3s Polling)** | **Essay Grading Workspace** |
+| ![Live Monitoring](docs/screenshots/live-monitoring.png) | ![Essay Grading Workspace](docs/screenshots/essay-grading.png) |
 
-GitHub Actions runs `php artisan test` on PHP 8.2 and 8.4 for pushes and pull requests using an in-memory SQLite database. Workflow-specific maintenance guidance is in `.github/instructions/ci-workflow.instructions.md`.
+---
 
-The current deployment setup adds a FrankenPHP Docker image, Caddy configuration, Vercel container routing, and ignore rules for local files and secrets. Laravel trusts the Vercel proxy headers so generated URLs use HTTPS, and Google OAuth derives its callback from `APP_URL` unless `GOOGLE_REDIRECT_URI` overrides it. The Supabase production schema and Laravel migration records have been initialized. Production deployments are publicly accessible while preview deployments remain protected.
+## Key Features
 
-## Learning Laravel
+### Admin
+- Global overview and detail audit across all scheduled exams.
+- Full Lecturer (`dosen`) and Student (`mahasiswa`) user management (create, edit, inspect, and activate/deactivate accounts).
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### Lecturer (`Dosen`)
+- **Classroom-First 3-Tab Workspace:** Moodle-style workspace (`Tes`, `Mahasiswa`, `Nilai`) with 6-character unique join codes, open/closed enrollment toggles, and student removal.
+- **Reusable Test Bank & Per-Class Scheduling:** Manage exams in `Bank Tes` and attach them to multiple classrooms with independent dates, time windows, duration, KKM threshold, and schedule mode (`fleksibel` vs `ketat`).
+- **Question Bank (MC & Essay):** Author Multiple-Choice (`pilihan_ganda`) and Essay (`essai`) questions with optional image/media attachments and randomized question subset delivery (`jumlah_soal_tampil`).
+- **Live Monitoring:** 3-second AJAX polling view showing active/expired/submitted status, attempt counts, and saved answer progress per student.
+- **Essay Grading Workspace:** Dedicated master-detail and per-question grading UI (`0–100` scale) with classroom, status, and search filters.
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+### Student (`Mahasiswa`)
+- **Classroom Enrollment:** Join or leave classrooms using 6-character codes (`SDAA26`, etc.) and view scheduled exams inside each classroom workspace.
+- **Resilient Exam Execution:** Randomized question subset, server-synced countdown timer, AJAX answer autosave, and idempotent submission.
+- **KKM-Based Remedial Flow:** Automatic remedial eligibility for submitted Multiple-Choice attempts scoring below the exam's `kkm` while the class schedule remains active.
+- **Result Review:** Immediate score summary after submission, with answer-key visibility held back until the student's classroom schedule window ends.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+---
 
-## Laravel Sponsors
+## Engineering Highlights
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+### Concurrency & Data Integrity
+- **Race-Condition Prevention:** Attempt initialization and finalization wrap user-row `DB::transaction` + `lockForUpdate()` to serialize concurrent requests per student and prevent double attempts.
+- **Idempotent Submission & Batch Upsert:** Re-submitting a finalized attempt (`finished_at !== null`) is a safe no-op that never re-grades or errors; final submissions persist answers via batch `Answer::upsert`.
+- **Server-Side Deadlines & Grace Period:** Deadlines are computed server-side from `started_at + durasi` (capped at the classroom schedule's `selesai_at` in `ketat` mode) with a configurable submit grace period (`config/exam.php`, default `60` seconds).
+- **Database-Level Invariants (PostgreSQL & SQLite):**
+  - Partial unique index `attempts_active_test_user_unique` on `attempts(test_id, user_id) WHERE finished_at IS NULL` prevents parallel active attempts at the DB layer.
+  - Partial unique index `users_nomor_induk_unique` on `users(nomor_induk) WHERE nomor_induk IS NOT NULL AND nomor_induk <> ''`.
+  - Composite unique constraints on `answers(attempt_id, question_id)` (`answers_attempt_question_unique`), `classroom_user(classroom_id, user_id)`, and `test_schedules(test_id, classroom_id)`.
 
-### Premium Partners
+### Security & Exam Integrity
+- **Single Active Device Policy:** Successful login invalidates prior sessions for that user in the `sessions` table, and students with an active ongoing exam are blocked from logging in on another device until submission or schedule expiration.
+- **Google OAuth + Rate-Limited Email OTP:** `laravel/socialite` authentication paired with a 6-digit email OTP challenge (`throttle:5,1` on verification, max 5 attempts, `throttle:1,1` on resend) and inactive-account enforcement.
+- **Anti-IDOR Access Control:** Routes and controllers strictly scope tests, schedules, attempts, and questions to the owning `dosen_id` or enrolled classroom membership, and autosave rejects any `question_id` outside `attempt.question_ids`.
+- **Answer-Key & XSS Protection:** `Question::$hidden = ['jawaban_benar']` prevents answer-key serialization leaks during exams, and Live Monitoring builds student/answer DOM nodes using `document.createElement` and `textContent` (zero `innerHTML` for untrusted student or answer payloads).
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+### Architecture & UI
+- **Zero Frontend Framework Bloat:** Server-rendered Laravel Blade views paired with a custom CSS design system (`public/css/app.css`) featuring WCAG AA semantic contrast tokens, skip-link navigation, and vanilla JS `fetch` for autosave and live polling.
 
-## Contributing
+### Testing & Production Readiness
+- **Automated Test Suite:** **73 feature tests (812 assertions)** covering concurrency/edge cases, security & auth hardening, Google OTP flow, classroom integration, essay grading, and live monitoring.
+- **CI Pipeline:** GitHub Actions matrix testing on **PHP 8.2** and **PHP 8.4** (`.github/workflows/ci.yml`).
+- **Containerized Runtime:** Multi-stage **FrankenPHP** + Caddy image (`Dockerfile`, `Caddyfile`) configured for Vercel Container deployment.
+- **Supabase PostgreSQL Pooler Support:** `config/database.php` automatically enables `PDO::ATTR_EMULATE_PREPARES => true` when `DB_PORT=6543` (Supabase PgBouncer Transaction Pooler), overrideable via `DB_PGSQL_EMULATE_PREPARES`.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+---
 
-## Code of Conduct
+## Local Setup & Running Tests
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Prerequisites
+- PHP `^8.2` (`intl`, `pdo_pgsql` or `pdo_sqlite` / `pdo_mysql`)
+- Composer
+- PostgreSQL / Supabase (or SQLite / MySQL for local dev)
 
-## Security Vulnerabilities
+### Installation
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```bash
+git clone https://github.com/ikhwnmkt/e-ujian-unib.git
+cd e-ujian-unib
+
+composer install
+cp .env.example .env
+php artisan key:generate
+```
+
+Configure database credentials in `.env` (see `.env.example` for Supabase Session/Transaction Pooler or local MySQL comments), then migrate, seed, and serve:
+
+```bash
+php artisan migrate:fresh --seed
+php artisan storage:link
+php artisan serve
+```
+
+### Tests & Code Style
+
+PHPUnit runs against SQLite `:memory:` configured in `phpunit.xml`:
+
+```bash
+php artisan test
+php vendor/bin/pint --test
+```
+
+---
+
+## Production Deployment (Vercel Container + Supabase)
+
+1. Connect the repository to a **Vercel** project using the Container preset (`Dockerfile` + `Caddyfile` with FrankenPHP on PHP 8.4).
+2. Configure environment variables (`APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`, PostgreSQL credentials with `DB_SSLMODE=require`, `SESSION_DRIVER=database`, `CACHE_STORE=database`, `QUEUE_CONNECTION=sync`, mail settings, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`).
+3. Set the Google OAuth redirect URI to `https://<your-domain>/auth/google/callback` (derived automatically from `APP_URL` unless overridden with `GOOGLE_REDIRECT_URI`).
+4. Run `php artisan migrate --force` once from a trusted release environment against the production database.
+
+---
+
+## Known Limitations & Roadmap
+
+- **Ephemeral Media Storage on Containers:** Uploaded user avatars and question media currently write to the local `public` filesystem disk. On ephemeral container runtimes such as Vercel, uploads do not persist across deployments; migrating storage to S3, Cloudflare R2, or Supabase Storage is required before relying on media uploads in production.
+- **Planned Roadmap:**
+  - Persistent object storage adapter (S3 / R2 / Supabase Storage) for avatars and question media.
+  - Browser fullscreen / tab-switch anti-cheat telemetry.
+  - Gradebook export (CSV / Excel).
+  - Refactoring controllers into dedicated `FormRequest`, `Policy`, and `Service` classes.
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Licensed under the [MIT License](https://opensource.org/licenses/MIT).

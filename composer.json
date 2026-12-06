@@ -1,8 +1,8 @@
 {
-    "name": "laravel/laravel",
+    "name": "unib/e-ujian",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "Campus online examination platform for Universitas Bengkulu built with Laravel 11 and PostgreSQL.",
+    "keywords": ["laravel", "online-exam", "cbt", "postgresql", "supabase", "frankenphp"],
     "license": "MIT",
     "require": {
         "php": "^8.2",
