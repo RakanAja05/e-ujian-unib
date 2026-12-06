@@ -32,8 +32,6 @@ Run `php artisan migrate:fresh --seed` locally to populate the QA accounts below
 
 ## Screenshots
 
-> Add captured screenshots to `docs/screenshots/` to render them below.
-
 | Classroom Workspace (3-Tab) | Exam Interface (Timer & Autosave) |
 | :---: | :---: |
 | ![Classroom Workspace](docs/screenshots/classroom-workspace.png) | ![Exam Interface](docs/screenshots/exam-interface.png) |
