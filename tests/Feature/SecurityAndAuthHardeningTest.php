@@ -8,9 +8,11 @@ use App\Models\Question;
 use App\Models\Test;
 use App\Models\TestSchedule;
 use App\Models\User;
+use App\Providers\AppServiceProvider;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\URL;
 use Laravel\Socialite\Contracts\User as SocialiteUser;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
@@ -297,5 +299,23 @@ class SecurityAndAuthHardeningTest extends TestCase
         $this->assertSame('Gagal masuk dengan Google. Silakan coba lagi.', $msg);
         $this->assertStringNotContainsString('RAW_INTERNAL_OAUTH_SECRET', $msg);
         Log::shouldHaveReceived('error')->atLeast()->once();
+    }
+
+    public function test_app_service_provider_forces_https_urls_only_in_production(): void
+    {
+        (new AppServiceProvider($this->app))->boot();
+        $this->assertStringStartsWith('http://', asset('css/app.css'));
+        $this->assertStringStartsWith('http://', route('login'));
+
+        try {
+            $this->app->detectEnvironment(fn () => 'production');
+            (new AppServiceProvider($this->app))->boot();
+
+            $this->assertStringStartsWith('https://', asset('css/app.css'));
+            $this->assertStringStartsWith('https://', route('login'));
+        } finally {
+            $this->app->detectEnvironment(fn () => 'testing');
+            URL::forceScheme(null);
+        }
     }
 }
