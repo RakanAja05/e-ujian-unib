@@ -55,7 +55,7 @@
           $canRemedial = $item['can_remedial'];
         @endphp
         @if($t)
-        <article class="card">
+        <article class="card class-card">
           <div class="body">
             <div class="card-head">
               <h3 class="card-title">{{ $t->judul }}</h3>
@@ -68,9 +68,9 @@
               @endif
             </div>
 
-            <div class="card-badges">
-              <span class="badge badge-blue">{{ $t->tipe_ujian_label }}</span>
-              <span class="badge badge-yellow">{{ ucfirst($t->sifat) }}</span>
+            <div class="test-card-chips">
+              <span class="meta-chip">{{ $t->tipe_ujian_label }}</span>
+              <span class="meta-chip">{{ ucfirst($t->sifat) }}</span>
             </div>
 
             <div class="card-meta">
@@ -86,39 +86,40 @@
                 <span class="card-meta-label">Durasi</span>
                 <span class="card-meta-val tabular-nums">{{ $t->durasi }} Menit</span>
               </div>
-              <div class="card-meta-row">
-                <span class="card-meta-label">Nilai</span>
-                <span class="card-meta-val">
-                  @if($item['display_score'] !== null)
-                    <b class="mono">{{ \App\Models\Test::formatScore($item['display_score']) }}</b>
-                  @elseif($isActive)
-                    <span class="badge badge-blue">Sedang Dikerjakan</span>
-                  @elseif($item['latest_attempt'] && $item['latest_attempt']->finished_at !== null)
-                    <span class="badge badge-yellow">Menunggu Penilaian</span>
-                  @else
-                    <span class="muted">&mdash;</span>
-                  @endif
-                </span>
-              </div>
+            </div>
+
+            <div class="card-stats" style="justify-content:space-between">
+              <span>Nilai</span>
+              <span>
+                @if($item['display_score'] !== null)
+                  <b class="mono">{{ \App\Models\Test::formatScore($item['display_score']) }}</b>
+                @elseif($isActive)
+                  <span class="badge badge-blue">Sedang Dikerjakan</span>
+                @elseif($item['latest_attempt'] && $item['latest_attempt']->finished_at !== null)
+                  <span class="badge badge-yellow">Menunggu Penilaian</span>
+                @else
+                  <span class="muted">&mdash;</span>
+                @endif
+              </span>
             </div>
           </div>
 
           <div class="foot split">
             @if($isActive)
-              <a href="{{ route('mhs.mulai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-green">Lanjutkan</a>
+              <a href="{{ route('mhs.mulai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue btn-sm">Lanjutkan</a>
             @elseif($canRemedial)
-              <a href="{{ route('mhs.mulai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-yellow">Remedial</a>
+              <a href="{{ route('mhs.mulai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue btn-sm">Remedial</a>
               @if($canViewResult)
-                <a href="{{ route('mhs.hasil', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue">Lihat Hasil</a>
+                <a href="{{ route('mhs.hasil', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-ghost btn-sm">Lihat Hasil</a>
               @endif
             @elseif($canViewResult)
-              <a href="{{ route('mhs.hasil', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue">Lihat Hasil</a>
+              <a href="{{ route('mhs.hasil', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue btn-sm">Lihat Hasil</a>
             @elseif($windowStatus === 'berlangsung')
-              <a href="{{ route('mhs.mulai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-green">Mulai Ujian</a>
+              <a href="{{ route('mhs.mulai', [$t, 'classroom_id' => $classroom->id]) }}" class="btn btn-blue btn-sm">Mulai Ujian</a>
             @elseif($windowStatus === 'akan_datang')
-              <span class="btn btn-gray off">Belum Dibuka</span>
+              <span class="btn btn-ghost btn-sm off">Belum Dibuka</span>
             @else
-              <span class="btn btn-red off">Tidak Mengerjakan</span>
+              <span class="btn btn-ghost-danger btn-sm off">Tidak Mengerjakan</span>
             @endif
           </div>
         </article>
@@ -147,7 +148,7 @@
         <form method="POST" action="{{ route('mhs.kelas.leave', $classroom) }}" onsubmit="return confirm('Keluar dari kelas {{ $classroom->nama_matkul }} ({{ $classroom->nama_kelas }})?')" style="margin:0">
           @csrf
           @method('DELETE')
-          <button type="submit" class="btn btn-red btn-sm">Keluar Kelas</button>
+          <button type="submit" class="btn btn-ghost-danger btn-sm">Keluar Kelas</button>
         </form>
       </div>
     </div>

@@ -25,7 +25,7 @@
 
   <div class="grid">
     @forelse($classrooms as $c)
-    <article class="card">
+    <article class="card class-card">
       <div class="body">
         <div class="card-head">
           <h3 class="card-title">{{ $c->nama_matkul }}</h3>
@@ -34,23 +34,15 @@
           </span>
         </div>
 
-        <div class="card-meta">
-          <div class="card-meta-row">
-            <span class="card-meta-label">Kelas</span>
-            <span class="card-meta-val">{{ $c->nama_kelas }}</span>
-          </div>
-          <div class="card-meta-row">
-            <span class="card-meta-label">Dosen</span>
-            <span class="card-meta-val">{{ $c->dosen?->name ?: '-' }}</span>
-          </div>
-          <div class="card-meta-row">
-            <span class="card-meta-label">Prodi</span>
-            <span class="card-meta-val">{{ $c->prodi ?: '-' }}</span>
-          </div>
-          <div class="card-meta-row">
-            <span class="card-meta-label">Semester</span>
-            <span class="card-meta-val">{{ $c->semester ?: '-' }}</span>
-          </div>
+        <div class="class-card-subtitle">
+          <span>{{ $c->prodi ?: '-' }}</span>
+          <span class="meta-dot" aria-hidden="true">&bull;</span>
+          <span>{{ $c->semester ?: '-' }}</span>
+        </div>
+
+        <div class="class-card-row">
+          <span class="card-meta-label">Dosen</span>
+          <span class="card-meta-val">{{ $c->dosen?->name ?: '-' }}</span>
         </div>
 
         <div class="card-stats">
@@ -62,7 +54,7 @@
 
       <div class="foot split">
         <span class="muted tabular-nums" style="font-size:12.5px">Anggota: {{ $c->mahasiswas_count }} mhs</span>
-        <a href="{{ route('mhs.kelas.show', $c) }}" class="btn btn-blue">Masuk Kelas</a>
+        <a href="{{ route('mhs.kelas.show', $c) }}" class="btn btn-blue btn-sm">Masuk Kelas</a>
       </div>
     </article>
     @empty
