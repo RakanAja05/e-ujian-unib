@@ -15,6 +15,7 @@ class ExamTipeAndLiveMonitoringTest extends TestCase
     use RefreshDatabase;
 
     private User $dosen;
+
     private User $mahasiswa;
 
     protected function setUp(): void
@@ -156,7 +157,7 @@ class ExamTipeAndLiveMonitoringTest extends TestCase
             'started_at' => now(),
         ]);
 
-        $response = $this->actingAs($this->mahasiswa)->postJson('/mahasiswa/ujian/' . $test->id . '/autosave', [
+        $response = $this->actingAs($this->mahasiswa)->postJson('/mahasiswa/ujian/'.$test->id.'/autosave', [
             'question_id' => $q->id,
             'jawaban_essai' => 'Model View Controller memisahkan logic dan presentation...',
         ]);
@@ -205,7 +206,7 @@ class ExamTipeAndLiveMonitoringTest extends TestCase
             'jawaban_essai' => 'Sedang mengetik poin pertama...',
         ]);
 
-        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/' . $test->id . '/live-monitoring');
+        $response = $this->actingAs($this->dosen)->getJson('/dosen/ujian/'.$test->id.'/live-monitoring');
 
         $response->assertOk()
             ->assertJson([
@@ -253,7 +254,7 @@ class ExamTipeAndLiveMonitoringTest extends TestCase
         ]);
 
         // JSON submission
-        $response = $this->actingAs($this->dosen)->postJson('/dosen/ujian/' . $test->id . '/nilai/' . $attempt->id, [
+        $response = $this->actingAs($this->dosen)->postJson('/dosen/ujian/'.$test->id.'/nilai/'.$attempt->id, [
             'nilai' => 88.5,
         ]);
 

@@ -2,7 +2,7 @@
 
 A classroom-first university Computer-Based Testing (CBT) and online examination platform built for **Universitas Bengkulu** with **Laravel 12** and **PostgreSQL (Supabase)**. Engineered with server-authoritative timers, database-level concurrency locks, single-device session enforcement, and real-time lecturer monitoring.
 
-[![CI](https://github.com/ikhwnmkt/e-ujian-unib/actions/workflows/ci.yml/badge.svg)](https://github.com/ikhwnmkt/e-ujian-unib/actions/workflows/ci.yml)
+[![CI](https://github.com/RakanAja05/e-ujian-unib/actions/workflows/ci.yml/badge.svg)](https://github.com/RakanAja05/e-ujian-unib/actions/workflows/ci.yml)
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
 ![Laravel 12](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
 ![PostgreSQL / Supabase](https://img.shields.io/badge/PostgreSQL-Supabase-3ECF8E?logo=postgresql&logoColor=white)

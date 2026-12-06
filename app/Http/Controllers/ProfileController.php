@@ -1,11 +1,15 @@
 <?php
+
 namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 
 class ProfileController extends Controller
 {
-    public function show() { return view('profil', ['user' => auth()->user()]); }
+    public function show()
+    {
+        return view('profil', ['user' => auth()->user()]);
+    }
 
     public function update(Request $r)
     {
@@ -25,6 +29,7 @@ class ProfileController extends Controller
             $data['avatar'] = $r->file('avatar')->store('avatars', 'public');
         }
         $r->user()->update($data);
+
         return back()->with('ok', 'Profil berhasil diperbarui.');
     }
 }
