@@ -1,7 +1,7 @@
 # AGENTS.md — E-Ujian UNIB
 
 ## Stack
-- Backend: PHP ^8.2, Laravel ^11.0, `laravel/socialite` ^5.31 (Google OAuth + 6-digit email OTP).
+- Backend: PHP ^8.2, Laravel ^12.0, `laravel/socialite` ^5.31 (Google OAuth + 6-digit email OTP).
 - Database: Supabase PostgreSQL (`pgsql`, `DB_SSLMODE=require`) in `.env.example`; SQLite `:memory:` for PHPUnit (`phpunit.xml`).
 - Drivers (`.env.example`): `SESSION_DRIVER=database`, `CACHE_STORE=database`, `QUEUE_CONNECTION=database`, `FILESYSTEM_DISK=local`.
 - Frontend: Server-rendered Blade (`resources/views/layouts/app.blade.php`) with inline CSS + vanilla JS (`fetch`). No Tailwind, Alpine, Livewire, Inertia, React, or Vue. Vite 5 is installed but unused in layout.
@@ -9,7 +9,7 @@
 ## Commands
 - Local server: `php artisan serve` (or Laragon `http://localhost/e-ujian-unib`)
 - Storage symlink (avatars & question media): `php artisan storage:link`
-- Tests (PHPUnit 10.5, SQLite `:memory:`): `php artisan test`
+- Tests (PHPUnit 11.5, SQLite `:memory:`): `php artisan test`
 - Single test file: `php artisan test tests/Feature/ExamEdgeCasesAndConcurrencyTest.php`
 - Formatter: `vendor/bin/pint`
 - Vite (only if assets wired): `npm run dev` / `npm run build`

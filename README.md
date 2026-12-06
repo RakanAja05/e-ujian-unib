@@ -1,10 +1,10 @@
 # E-Ujian UNIB — Campus Online Examination Platform
 
-A classroom-first university Computer-Based Testing (CBT) and online examination platform built for **Universitas Bengkulu** with **Laravel 11** and **PostgreSQL (Supabase)**. Engineered with server-authoritative timers, database-level concurrency locks, single-device session enforcement, and real-time lecturer monitoring.
+A classroom-first university Computer-Based Testing (CBT) and online examination platform built for **Universitas Bengkulu** with **Laravel 12** and **PostgreSQL (Supabase)**. Engineered with server-authoritative timers, database-level concurrency locks, single-device session enforcement, and real-time lecturer monitoring.
 
 [![CI](https://github.com/ikhwnmkt/e-ujian-unib/actions/workflows/ci.yml/badge.svg)](https://github.com/ikhwnmkt/e-ujian-unib/actions/workflows/ci.yml)
 ![PHP 8.2+](https://img.shields.io/badge/PHP-8.2%2B-777BB4?logo=php&logoColor=white)
-![Laravel 11](https://img.shields.io/badge/Laravel-11-FF2D20?logo=laravel&logoColor=white)
+![Laravel 12](https://img.shields.io/badge/Laravel-12-FF2D20?logo=laravel&logoColor=white)
 ![PostgreSQL / Supabase](https://img.shields.io/badge/PostgreSQL-Supabase-3ECF8E?logo=postgresql&logoColor=white)
 ![FrankenPHP](https://img.shields.io/badge/Runtime-FrankenPHP-162D59)
 
@@ -82,7 +82,7 @@ Run `php artisan migrate:fresh --seed` locally to populate the QA accounts below
 - **Zero Frontend Framework Bloat:** Server-rendered Laravel Blade views paired with a custom CSS design system (`public/css/app.css`) featuring WCAG AA semantic contrast tokens, skip-link navigation, and vanilla JS `fetch` for autosave and live polling.
 
 ### Testing & Production Readiness
-- **Automated Test Suite:** **73 feature tests (812 assertions)** covering concurrency/edge cases, security & auth hardening, Google OTP flow, classroom integration, essay grading, and live monitoring.
+- **Automated Test Suite:** **74 feature tests (816 assertions)** covering concurrency/edge cases, security & auth hardening, Google OTP flow, classroom integration, essay grading, and live monitoring.
 - **CI Pipeline:** GitHub Actions matrix testing on **PHP 8.2** and **PHP 8.4** (`.github/workflows/ci.yml`).
 - **Containerized Runtime:** Multi-stage **FrankenPHP** + Caddy image (`Dockerfile`, `Caddyfile`) configured for Vercel Container deployment.
 - **Supabase PostgreSQL Pooler Support:** `config/database.php` automatically enables `PDO::ATTR_EMULATE_PREPARES => true` when `DB_PORT=6543` (Supabase PgBouncer Transaction Pooler), overrideable via `DB_PGSQL_EMULATE_PREPARES`.
