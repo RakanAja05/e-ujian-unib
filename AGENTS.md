@@ -49,3 +49,9 @@
 - Follow existing PHP/Blade style and Indonesian UI copy/route naming. Do not refactor unrelated code.
 - Keep edits surgical; write or update PHPUnit feature tests (`tests/Feature/`) using `RefreshDatabase` for every bug fix or behavior change, and run `php artisan test` before claiming completion.
 - During the development phase, database schema changes may directly edit base `create_*` migration files to keep `database/migrations/` clean.
+
+## Git & Pull Request Workflow
+- Never push directly to `main` or use any `:main` refspec on any remote (`personal` or `origin`).
+- Start every new change on a dedicated branch created from `personal/main` using a prefixed name (`feat/*`, `fix/*`, `docs/*`, `chore/*`).
+- Default workflow is local auto-commit without running `git push` unless the user gives explicit authorization. When push is explicitly authorized, push only the feature/chore branch (`git push -u personal HEAD`) and merge into `main` via Pull Request.
+- Never touch or push to the legacy `origin` remote unless the user explicitly asks to do so.
