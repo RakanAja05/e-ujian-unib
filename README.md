@@ -12,7 +12,7 @@ A classroom-first university Computer-Based Testing (CBT) and online examination
 
 ## Live Demo & Demo Accounts
 
-> **Live Demo:** `https://<your-live-demo-url>` *(deploy preview placeholder)*
+> **Live Demo:** [https://e-ujian-unib.vercel.app](https://e-ujian-unib.vercel.app)
 
 Run `php artisan migrate:fresh --seed` locally to populate the QA accounts below (all passwords: `password`):
 
